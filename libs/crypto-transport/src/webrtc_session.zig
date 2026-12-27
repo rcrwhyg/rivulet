@@ -1816,7 +1816,8 @@ test "WebRTC media session defers SRTP security until DTLS keys are installed" {
         exported.bytes,
         fingerprint(0x20),
     );
-    defer duplicate_keys.deinit();
+    // Ownership transfers on success; clean up only if installation fails.
+    errdefer duplicate_keys.deinit();
     try session.installSessionKeys(&duplicate_keys);
     try std.testing.expect(session.sessionKeys() != null);
 }
