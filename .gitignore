@@ -1,0 +1,19 @@
+# Zig
+.zig-cache/
+zig-cache/
+zig-out/
+
+# Local research snapshots
+upstream/
+research/vendor/
+
+# OS/editor
+.DS_Store
+.vscode/
+.idea/
+
+# Logs and temporary artifacts
+*.log
+*.tmp
+__pycache__/
+*.pyc

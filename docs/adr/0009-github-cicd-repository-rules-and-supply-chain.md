@@ -1,0 +1,70 @@
+# ADR 0009: GitHub CI/CD, repository rules and supply-chain policy
+
+## Status
+
+Accepted
+
+## Context
+
+Shared packages are consumed outside the Rivulet server and will eventually be
+built and published from GitHub Actions. Floating action tags, broad workflow
+tokens, mutable tags or local manual uploads would weaken provenance and make
+release incidents difficult to audit.
+
+## Decision
+
+1. GitHub Actions used by Rivulet workflows are pinned to verified full
+   commit SHAs. Floating tags such as `@v4` are forbidden in workflow `uses:`
+   declarations; comments may record the reviewed upstream tag.
+2. Workflow permissions default to `contents: read`. Pull-request workflows
+   never use `pull_request_target`. Only protected release jobs receive the
+   minimum required `contents: write`, and only inside the protected
+   `package-release` GitHub Environment.
+3. `main` is protected against force pushes and deletion and requires review
+   and passing CI checks. Tag creation and updates are governed by a Tag
+   Ruleset restricted to designated maintainers, with signed annotated tags
+   recommended and enforced where available.
+4. GitHub Actions are restricted to approved actions and GitHub-owned
+   actions; default token permissions are read-only. Dependabot monitors
+   GitHub Actions updates.
+5. Continuous integration runs:
+   - `zig fmt --check`;
+   - pre-commit-equivalent repository hygiene checks;
+   - typos checks;
+   - structure and naming audit;
+   - dependency and package-content deny audit;
+   - pure-Zig policy checks;
+   - root Linux/macOS tests and builds;
+   - existing Linux cross-target builds;
+   - independent test/build checks for every discovered package, including
+     Linux/macOS validation and `x86_64-windows-gnu` plus `x86_64-freebsd`
+     cross-compilation.
+   The product application is not forced into Windows or FreeBSD matrices;
+   those targets apply to shared packages.
+6. Package dependency deny policy rejects:
+   - `.path`, Git and submodule dependencies in release packages;
+   - dependencies not listed as approved URL plus fixed hash entries;
+   - non-std dependencies outside approved pure protocol packages;
+   - unapproved C/C++/assembly sources and prebuilt or dynamic libraries;
+   - packages missing license, NOTICE, provenance or required allowlisted
+     content.
+7. Formal releases are built only from clean tagged checkouts. The release
+   workflow verifies tag/manifest/CHANGELOG agreement, zero major version,
+   protected-main ancestry, passed CI, dependency policy and package content
+   before creating a draft release.
+8. Draft creation and final publication are separated by protected environment
+   approval. Release assets are never overwritten. Automation publishes
+   `SHA256SUMS`, the Zig package hash and `release-manifest.json`, and runs a
+   clean-consumer URL-plus-hash smoke test before publication.
+9. Repository settings that cannot be enforced solely by repository files are
+   documented in `docs/governance/github-repository-rules.md`.
+
+## Consequences
+
+- Workflow updates require explicit SHA review rather than trusting movable
+  action tags.
+- Release provenance ties a published archive to a protected commit, passed
+  CI, package policy and human approval.
+- Repository maintainers must configure branch protection, Tag Rulesets,
+  Actions permissions and the `package-release` environment outside the git
+  tree.

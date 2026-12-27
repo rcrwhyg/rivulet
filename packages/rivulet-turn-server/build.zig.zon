@@ -1,0 +1,26 @@
+.{
+    .name = .rivulet_turn_server,
+    .version = "0.0.0-dev",
+    .fingerprint = 0xef8fac3100000001,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .rivulet_stun = .{
+            .path = "../rivulet-stun",
+        },
+        .rivulet_turn = .{
+            .path = "../rivulet-turn",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "README.md",
+        "CHANGELOG.md",
+        "LICENSE-APACHE",
+        "LICENSE-MIT",
+        "NOTICE",
+        "PROVENANCE.md",
+        "src",
+        "tests",
+    },
+}

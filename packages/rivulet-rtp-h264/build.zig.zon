@@ -1,0 +1,23 @@
+.{
+    .name = .rivulet_rtp_h264,
+    .version = "0.0.0-dev",
+    .fingerprint = 0x5d33b4ad7673e562,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .rivulet_rtp = .{
+            .path = "../rivulet-rtp",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "README.md",
+        "CHANGELOG.md",
+        "LICENSE-APACHE",
+        "LICENSE-MIT",
+        "NOTICE",
+        "PROVENANCE.md",
+        "src",
+        "tests",
+    },
+}

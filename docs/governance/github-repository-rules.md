@@ -1,0 +1,95 @@
+# GitHub repository and release settings
+
+This document records repository settings that cannot be enforced by files in
+the git tree. A repository administrator must apply and periodically review
+these settings in GitHub.
+
+## Branch protection for `main`
+
+- Protect the `main` branch and block force pushes and deletion.
+- Require pull requests and at least one review from a code owner.
+- Dismiss stale approvals after new commits.
+- Require approval of the latest reviewable changes.
+- Require status checks from the CI workflow before merging, including:
+  - formatting;
+  - pre-commit equivalent checks;
+  - typos;
+  - package structure audit;
+  - lifecycle registry audit and self-tests;
+  - dependency deny audit;
+  - pure-Zig policy;
+  - Linux and macOS root tests;
+  - existing Linux root cross-target builds.
+- Require branches to be up to date before merging.
+- Require linear history and signed commits where available.
+- Restrict bypass permissions to designated maintainers.
+
+## Tag Ruleset for package releases
+
+- Create a Tag Ruleset matching `rivulet-*-v*`.
+- Restrict tag creation to designated maintainers.
+- Block tag updates and deletions after creation.
+- Require annotated tags and signed tags where GitHub supports the rule.
+- Do not allow a tag to be moved to a different commit after publication.
+- Treat a published package tag as immutable; corrections require a new
+  version.
+
+## Actions permissions
+
+- Set the default `GITHUB_TOKEN` permission to read-only.
+- Disable "Allow all actions"; allow only reviewed GitHub-owned actions and the
+  explicitly approved Zig setup action pinned by full commit SHA in workflows.
+- Keep `pull_request_target` forbidden.
+- Require Dependabot alerts and security updates for Actions dependencies.
+- Re-run CI when a pinned action SHA changes and update the version comment in
+  the same review.
+- Do not store long-lived repository release credentials as workflow secrets
+  when the scoped `GITHUB_TOKEN` is sufficient.
+
+### Verified action pins
+
+The initial workflow pins were resolved from the official GitHub repositories
+on 2026-12-08:
+
+| Action | Reviewed tag | Pinned commit |
+| --- | --- | --- |
+| `actions/checkout` | `v4` | `11d5960a326750d5838078e36cf38b85af677262` |
+| `mlugg/setup-zig` | `v1` | `53fc45b17fe98b52f92ee5ea08ff48a85a3e7eb` |
+
+Any future update must verify the upstream tag from official repository data,
+pin the complete commit SHA, keep the reviewed tag comment and pass full CI.
+
+## Protected release environment
+
+- Create an Environment named `package-release`.
+- Require manual approval from an administrator or designated release
+  reviewer.
+- Prevent self-review if GitHub plan support permits it.
+- Restrict deployment branches and tags to protected `main` and
+  `rivulet-*-v*` tags.
+- Disable administrator bypass where possible.
+- Use the environment for both draft staging and final publication approval so
+  a reviewer can inspect the generated draft and assets before publication.
+
+## Release immutability
+
+- Enable release immutability if available for the repository.
+- Never edit or overwrite uploaded release assets.
+- Never reuse, move or delete a published version tag.
+- The release workflow uploads `SHA256SUMS`,
+  `release-manifest.json` and the package archive without clobber mode.
+- `workflow_dispatch` is dry-run only. Formal publication is triggered only by
+  a strict `rivulet-<package>-v<version>` tag after CI passes and protected
+  environment approval is granted.
+
+## Verification checklist
+
+After changing repository settings, verify:
+
+1. A direct push to `main` is rejected.
+2. A failing CI run blocks merge.
+3. A non-maintainer cannot create or update a `rivulet-*-v*` tag.
+4. `workflow_dispatch` in the release workflow runs dry-run validation and
+   cannot publish.
+5. A tag run stops at the `package-release` environment approval gate.
+6. A published release cannot have assets overwritten by a rerun.

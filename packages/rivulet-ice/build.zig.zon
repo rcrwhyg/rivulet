@@ -1,0 +1,23 @@
+.{
+    .name = .rivulet_ice,
+    .version = "0.0.0-dev",
+    .fingerprint = 0x382fec5000000001,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .rivulet_stun = .{
+            .path = "../rivulet-stun",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "README.md",
+        "CHANGELOG.md",
+        "LICENSE-APACHE",
+        "LICENSE-MIT",
+        "NOTICE",
+        "PROVENANCE.md",
+        "src",
+        "tests",
+    },
+}

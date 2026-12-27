@@ -1,0 +1,57 @@
+# Security policy
+
+## Supported versions
+
+Rivulet shared packages remain in the `0.x.y` line. Security fixes target the
+current `main` branch and the latest supported `0.x` release line. There is no
+promise of `1.0.0` or long-term backports for older `0.x` releases.
+
+## Reporting
+
+Open a private security advisory or contact the maintainer through GitHub.  
+Please include:
+
+- affected component;
+- reproduction steps or packet capture;
+- impact assessment;
+- Zig and OS versions;
+- whether authentication or policy was enabled.
+
+## Scope
+
+Security-sensitive areas include:
+
+- authentication and authorization;
+- ingress parsing;
+- egress generation;
+- DTLS/TLS/SRTP;
+- `std.crypto` usage and Zig toolchain upgrades;
+- buffer ownership and lifecycle;
+- path traversal and file recording;
+- webhook/API trust boundaries.
+
+## Cryptography and TLS
+
+- `std.crypto` is the only approved base cryptographic provider.
+- Zig 0.17.1 has `std.crypto.tls.Client` but no TLS server. TLS server support
+  remains explicitly deferred; do not treat a community TLS server option as
+  approved before review.
+- `std.crypto.tls.Client` is not automatically production-approved. Review
+  protocol coverage, certificate validation, ALPN/SNI, stability and tests
+  before enabling it in a release feature.
+- Zig upgrades must rerun protocol vectors, negative authentication tests,
+  tamper tests and replay tests.
+- SRT encryption currently supports AES-128/AES-256 AES-CTR using
+  PBKDF2-HMAC-SHA1 (2048 iterations), RFC 3394 key wrap and `SECDIST`
+  per-direction keys. SRT AES-CTR has no authentication tag; AES-192 and
+  AES-GCM are rejected rather than silently downgraded.
+- TURN-over-TLS remains blocked on the deferred TLS server transport decision;
+  plain TURN-over-TCP does not add transport confidentiality.
+
+## Release integrity
+
+- Published package tags, versions and assets are immutable.
+- Formal archives are produced in clean GitHub Actions runs and published only
+  after protected environment approval.
+- Do not use manual asset overwrite or replacement to remediate a bad release;
+  publish a new version.

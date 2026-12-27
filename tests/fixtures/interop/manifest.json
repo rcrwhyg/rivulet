@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "path": "http_flv_smoke.flv",
+      "origin": "rivulet-sans-io",
+      "description": "Minimal AVC sequence-header FLV smoke fixture",
+      "video": true,
+      "audio": false,
+      "tags": 1
+    },
+    {
+      "path": "ffmpeg_recorded.flv",
+      "origin": "external-ffmpeg",
+      "description": "Generated locally by scripts/interop/ffmpeg_record_fixture.sh",
+      "committed": false,
+      "required": false
+    }
+  ]
+}

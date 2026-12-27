@@ -1,0 +1,26 @@
+.{
+    .name = .rivulet_rtsp_session,
+    .version = "0.0.0-dev",
+    .fingerprint = 0x7082e84345404453,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .rivulet_sdp = .{
+            .path = "../rivulet-sdp",
+        },
+        .rivulet_rtsp = .{
+            .path = "../rivulet-rtsp",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "README.md",
+        "CHANGELOG.md",
+        "LICENSE-APACHE",
+        "LICENSE-MIT",
+        "NOTICE",
+        "PROVENANCE.md",
+        "src",
+        "tests",
+    },
+}

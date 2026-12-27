@@ -1,0 +1,133 @@
+# Rivulet shared-package dependency and content policy.
+# This file is machine-read by scripts/check_repository.zig.
+
+schema_version = 1
+package_directory_prefix = "packages/rivulet-"
+package_symbol_prefix = "rivulet_"
+package_module_prefix = "rivulet_"
+
+forbidden_package_tokens = ["wire", "codec", "core"]
+
+approved_packages = [
+  "rivulet-rtp",
+  "rivulet-rtcp",
+  "rivulet-rtp-analysis",
+  "rivulet-sdp",
+  "rivulet-sdp-negotiation",
+  "rivulet-stun",
+  "rivulet-ice",
+  "rivulet-ice-agent",
+  "rivulet-turn",
+  "rivulet-turn-client",
+  "rivulet-turn-server",
+  "rivulet-rtp-h264",
+  "rivulet-rtsp",
+  "rivulet-rtsp-session",
+  "rivulet-rtmp",
+  "rivulet-rtmp-session",
+  "rivulet-srt",
+  "rivulet-srt-session",
+  "rivulet-dtls",
+  "rivulet-srtp",
+  "rivulet-dtls-srtp",
+  "rivulet-sip",
+]
+
+# Approved public packages are pure protocol components. They may depend only
+# on the Zig standard library and other approved pure protocol packages.
+pure_protocol_packages = [
+  "rivulet-rtp",
+  "rivulet-rtcp",
+  "rivulet-rtp-analysis",
+  "rivulet-sdp",
+  "rivulet-sdp-negotiation",
+  "rivulet-stun",
+  "rivulet-ice",
+  "rivulet-ice-agent",
+  "rivulet-turn",
+  "rivulet-turn-client",
+  "rivulet-turn-server",
+  "rivulet-rtp-h264",
+  "rivulet-rtsp",
+  "rivulet-rtsp-session",
+  "rivulet-rtmp",
+  "rivulet-rtmp-session",
+  "rivulet-srt",
+  "rivulet-srt-session",
+  "rivulet-dtls",
+  "rivulet-srtp",
+  "rivulet-dtls-srtp",
+  "rivulet-sip",
+]
+
+required_package_files = [
+  "build.zig",
+  "build.zig.zon",
+  "README.md",
+  "CHANGELOG.md",
+  "LICENSE-APACHE",
+  "LICENSE-MIT",
+  "NOTICE",
+  "PROVENANCE.md",
+]
+
+allowed_package_entries = [
+  "build.zig",
+  "build.zig.zon",
+  "README.md",
+  "CHANGELOG.md",
+  "LICENSE-APACHE",
+  "LICENSE-MIT",
+  "NOTICE",
+  "PROVENANCE.md",
+  "src",
+  "tests",
+]
+
+allowed_src_extensions = [".zig"]
+allowed_test_extensions = [".zig", ".json", ".txt", ".bin", ".pcap"]
+
+forbidden_native_extensions = [
+  ".c",
+  ".cc",
+  ".cpp",
+  ".cxx",
+  ".h",
+  ".hh",
+  ".hpp",
+  ".s",
+  ".S",
+  ".asm",
+  ".o",
+  ".obj",
+  ".a",
+  ".lib",
+  ".so",
+  ".dylib",
+  ".dll",
+]
+
+forbidden_package_path_components = [
+  ".git",
+  ".github",
+  ".agents",
+  ".codex",
+  "AGENTS.md",
+  "CLAUDE.md",
+  "apps",
+]
+
+# External dependencies require an explicit approval block containing a URL,
+# fixed hash and license. No entries are approved in batch 0.
+# Development workspace manifests may reference another approved pure-protocol
+# sibling package only through its canonical sibling path (for example,
+# ".path = \"../rivulet-stun\""). Release audits reject every path, Git and
+# submodule dependency; published dependencies require the URL + fixed hash
+# block form below.
+#
+# [[approved_dependencies]]
+# name = "rivulet_stun"
+# package = "rivulet-stun"
+# url = "https://github.com/rcrwhyg/rivulet/releases/download/rivulet-stun-v0.1.0/rivulet-stun-0.1.0.tar.gz"
+# hash = "<fixed-zig-package-hash>"
+# license = "Apache-2.0 OR MIT"

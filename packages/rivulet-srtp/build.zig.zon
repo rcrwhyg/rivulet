@@ -1,0 +1,26 @@
+.{
+    .name = .rivulet_srtp,
+    .version = "0.0.0-dev",
+    .fingerprint = 0x98cdbd0500000001,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .rivulet_rtp = .{
+            .path = "../rivulet-rtp",
+        },
+        .rivulet_rtcp = .{
+            .path = "../rivulet-rtcp",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "README.md",
+        "CHANGELOG.md",
+        "LICENSE-APACHE",
+        "LICENSE-MIT",
+        "NOTICE",
+        "PROVENANCE.md",
+        "src",
+        "tests",
+    },
+}

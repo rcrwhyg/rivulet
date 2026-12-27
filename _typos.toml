@@ -1,0 +1,30 @@
+[files]
+extend-exclude = [
+  ".git/**",
+  ".zig-cache/**",
+  "zig-out/**",
+  "upstream/**",
+  "research/vendor/**",
+  ".playwright-mcp/**",
+]
+
+[default]
+locale = "en-us"
+
+[default.extend-words]
+"accomodate" = "accommodate"
+"commited" = "committed"
+"compatability" = "compatibility"
+"dependancies" = "dependencies"
+"dependancy" = "dependency"
+"existance" = "existence"
+"mispelled" = "misspelled"
+"occured" = "occurred"
+"priviledge" = "privilege"
+"recieve" = "receive"
+"refered" = "referred"
+"seperate" = "separate"
+"succesful" = "successful"
+"successfull" = "successful"
+"untill" = "until"
+"wich" = "which"

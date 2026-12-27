@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="ISO-8859-1" ?>
+<!DOCTYPE scenario SYSTEM "sipp.dtd">
+
+<scenario name="Rivulet GB28181 REGISTER and Keepalive UAC">
+  <send retrans="500">
+    <![CDATA[
+REGISTER sip:3402000000 SIP/2.0
+Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch]
+Max-Forwards: 70
+From: <sip:34020000001320000001@3402000000>;tag=[pid]GB28181[call_number]
+To: <sip:34020000001320000001@3402000000>
+Call-ID: [call_id]
+CSeq: 1 REGISTER
+Contact: <sip:34020000001320000001@[local_ip]:[local_port]>
+Expires: 3600
+Content-Length: 0
+
+    ]]>
+  </send>
+
+  <recv response="401" auth="true"/>
+
+  <send retrans="500">
+    <![CDATA[
+REGISTER sip:3402000000 SIP/2.0
+Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch]
+Max-Forwards: 70
+From: <sip:34020000001320000001@3402000000>;tag=[pid]GB28181[call_number]
+To: <sip:34020000001320000001@3402000000>
+Call-ID: [call_id]
+CSeq: 2 REGISTER
+Contact: <sip:34020000001320000001@[local_ip]:[local_port]>
+Expires: 3600
+[authentication username=34020000001320000001 password=secret]
+Content-Length: 0
+
+    ]]>
+  </send>
+
+  <recv response="200"/>
+
+  <send retrans="500">
+    <![CDATA[
+MESSAGE sip:34020000002000000001@3402000000 SIP/2.0
+Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch]
+Max-Forwards: 70
+From: <sip:34020000001320000001@3402000000>;tag=[pid]GB28181[call_number]
+To: <sip:34020000002000000001@3402000000>
+Call-ID: [call_id]
+CSeq: 3 MESSAGE
+Content-Type: Application/MANSCDP+xml
+Content-Length: [len]
+
+<?xml version="1.0" encoding="GB2312"?>
+<Notify><CmdType>Keepalive</CmdType><SN>9</SN><DeviceID>34020000001320000001</DeviceID><Status>OK</Status></Notify>
+    ]]>
+  </send>
+
+  <recv response="200"/>
+</scenario>

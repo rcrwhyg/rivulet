@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="ISO-8859-1" ?>
+<!DOCTYPE scenario SYSTEM "sipp.dtd">
+
+<scenario name="Rivulet MESSAGE Digest UAC">
+  <send retrans="500">
+    <![CDATA[
+MESSAGE sip:example.com SIP/2.0
+Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch]
+Max-Forwards: 70
+From: <sip:alice@example.com>;tag=[pid]SIPpMsg[call_number]
+To: <sip:bob@example.com>
+Call-ID: [call_id]
+CSeq: 1 MESSAGE
+Content-Type: text/plain
+Content-Length: [len]
+
+sipp external message
+    ]]>
+  </send>
+
+  <recv response="401" auth="true"/>
+
+  <send retrans="500">
+    <![CDATA[
+MESSAGE sip:example.com SIP/2.0
+Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch]
+Max-Forwards: 70
+From: <sip:alice@example.com>;tag=[pid]SIPpMsg[call_number]
+To: <sip:bob@example.com>
+Call-ID: [call_id]
+CSeq: 2 MESSAGE
+[authentication username=alice password=secret]
+Content-Type: text/plain
+Content-Length: [len]
+
+sipp external message
+    ]]>
+  </send>
+
+  <recv response="200"/>
+</scenario>

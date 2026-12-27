@@ -1,0 +1,8 @@
+Rivulet Media Server
+Copyright 2026 Rivulet Media Server Contributors
+
+This project is dual-licensed under Apache-2.0 OR MIT.
+
+No third-party runtime dependency is currently adopted.  
+GPL or AGPL licensed code is not included.  
+Any future third-party component must be recorded in THIRD_PARTY_NOTICES.md and must remain compatible with Apache-2.0 OR MIT.

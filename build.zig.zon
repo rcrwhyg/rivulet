@@ -1,0 +1,73 @@
+.{
+    .name = .rivulet,
+    .version = "0.0.0",
+    .fingerprint = 0xed3c1dac87d27dfc,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .rivulet_rtp = .{
+            .path = "packages/rivulet-rtp",
+        },
+        .rivulet_rtcp = .{
+            .path = "packages/rivulet-rtcp",
+        },
+        .rivulet_sdp = .{
+            .path = "packages/rivulet-sdp",
+        },
+        .rivulet_stun = .{
+            .path = "packages/rivulet-stun",
+        },
+        .rivulet_ice = .{
+            .path = "packages/rivulet-ice",
+        },
+        .rivulet_turn = .{
+            .path = "packages/rivulet-turn",
+        },
+        .rivulet_turn_server = .{
+            .path = "packages/rivulet-turn-server",
+        },
+        .rivulet_srtp = .{
+            .path = "packages/rivulet-srtp",
+        },
+        .rivulet_dtls_srtp = .{
+            .path = "packages/rivulet-dtls-srtp",
+        },
+        .rivulet_dtls = .{
+            .path = "packages/rivulet-dtls",
+        },
+        .rivulet_rtp_analysis = .{
+            .path = "packages/rivulet-rtp-analysis",
+        },
+        .rivulet_rtp_h264 = .{
+            .path = "packages/rivulet-rtp-h264",
+        },
+        .rivulet_rtmp = .{
+            .path = "packages/rivulet-rtmp",
+        },
+        .rivulet_rtsp = .{
+            .path = "packages/rivulet-rtsp",
+        },
+        .rivulet_rtsp_session = .{
+            .path = "packages/rivulet-rtsp-session",
+        },
+        .rivulet_srt = .{
+            .path = "packages/rivulet-srt",
+        },
+        .rivulet_sip = .{
+            .path = "packages/rivulet-sip",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "apps",
+        "libs",
+        "packages",
+        "tests",
+        "docs",
+        "scripts",
+        "LICENSE-APACHE",
+        "LICENSE-MIT",
+        "NOTICE",
+        "README.md",
+    },
+}

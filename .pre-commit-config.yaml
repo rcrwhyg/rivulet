@@ -1,0 +1,60 @@
+minimum_pre_commit_version: "3.5.0"
+
+repos:
+  - repo: local
+    hooks:
+      - id: rivulet-repository-hygiene
+        name: Rivulet repository hygiene
+        entry: zig run scripts/check_repository.zig -- pre-commit
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: rivulet-typos
+        name: Rivulet typos
+        entry: zig run scripts/check_repository.zig -- typos
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: rivulet-structure
+        name: Rivulet package structure
+        entry: zig run scripts/check_repository.zig -- structure
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: rivulet-lifecycle
+        name: Rivulet lifecycle registry
+        entry: zig run scripts/check_lifecycle.zig
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: rivulet-deny
+        name: Rivulet dependency and package deny policy
+        entry: zig run scripts/check_repository.zig -- deny
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: rivulet-pure-zig
+        name: Rivulet pure-Zig policy
+        entry: ./scripts/check_pure_zig.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: rivulet-zig-format
+        name: Rivulet Zig formatting
+        entry: zig fmt --check apps libs tests scripts build.zig
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: rivulet-package-format
+        name: Rivulet package formatting
+        entry: zig run scripts/check_packages.zig -- --fmt
+        language: system
+        pass_filenames: false
+        always_run: true

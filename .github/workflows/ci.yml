@@ -1,0 +1,161 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  formatting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: mlugg/setup-zig@53fc45b17fe98b52f92ee5ea08ff48a85a3e7eb # v1
+        with:
+          version: 0.17.1
+      - run: zig fmt --check apps libs tests scripts build.zig
+      - run: zig run scripts/check_packages.zig -- --fmt
+
+  governance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: mlugg/setup-zig@53fc45b17fe98b52f92ee5ea08ff48a85a3e7eb # v1
+        with:
+          version: 0.17.1
+      - name: Pre-commit equivalent checks
+        run: zig run scripts/check_repository.zig -- pre-commit
+      - name: Typos
+        run: zig run scripts/check_repository.zig -- typos
+      - name: Structure audit
+        run: zig run scripts/check_repository.zig -- structure
+      - name: Lifecycle registry audit
+        run: zig run scripts/check_lifecycle.zig
+      - name: Dependency deny audit
+        run: zig run scripts/check_repository.zig -- deny
+      - name: Governance checker self-tests
+        run: |
+          zig test scripts/check_repository.zig
+          zig test scripts/check_packages.zig
+          zig test scripts/check_lifecycle.zig
+
+  pure-zig-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: ./scripts/check_pure_zig.sh
+
+  root-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: mlugg/setup-zig@53fc45b17fe98b52f92ee5ea08ff48a85a3e7eb # v1
+        with:
+          version: 0.17.1
+      - run: zig build test
+      - run: zig build
+
+  linux-cross-target:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - x86_64-linux-gnu
+          - aarch64-linux-gnu
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: mlugg/setup-zig@53fc45b17fe98b52f92ee5ea08ff48a85a3e7eb # v1
+        with:
+          version: 0.17.1
+      - run: zig build -Dtarget=${{ matrix.target }}
+
+  package-discovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      packages: ${{ steps.discover.outputs.packages }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: mlugg/setup-zig@53fc45b17fe98b52f92ee5ea08ff48a85a3e7eb # v1
+        with:
+          version: 0.17.1
+      - id: discover
+        run: |
+          packages="$(zig run scripts/check_packages.zig -- --list)"
+          echo "packages=${packages}" >> "$GITHUB_OUTPUT"
+
+  package-test:
+    needs: package-discovery
+    if: needs.package-discovery.outputs.packages != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.package-discovery.outputs.packages) }}
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: packages/${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: mlugg/setup-zig@53fc45b17fe98b52f92ee5ea08ff48a85a3e7eb # v1
+        with:
+          version: 0.17.1
+      - run: zig fmt --check .
+      - run: zig build test
+      - run: zig build
+
+  package-cross-target:
+    needs: package-discovery
+    if: needs.package-discovery.outputs.packages != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.package-discovery.outputs.packages) }}
+        target: [x86_64-windows-gnu, x86_64-freebsd]
+    defaults:
+      run:
+        working-directory: packages/${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: mlugg/setup-zig@53fc45b17fe98b52f92ee5ea08ff48a85a3e7eb # v1
+        with:
+          version: 0.17.1
+      - run: zig build -Dtarget=${{ matrix.target }}
