@@ -54,7 +54,7 @@ on 2026-12-08:
 | Action | Reviewed tag | Pinned commit |
 | --- | --- | --- |
 | `actions/checkout` | `v4` | `11d5960a326750d5838078e36cf38b85af677262` |
-| `mlugg/setup-zig` | `v1` | `53fc45b17fe98b52f92ee5ea08ff48a85a3e7eb` |
+| `mlugg/setup-zig` | `v1` | `53fc45b17fe98b52f92ee5ea08ff48a85a3e7eb7` |
 
 Any future update must verify the upstream tag from official repository data,
 pin the complete commit SHA, keep the reviewed tag comment and pass full CI.

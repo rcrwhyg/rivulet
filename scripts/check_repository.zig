@@ -2192,6 +2192,9 @@ test "workflow action pins require full SHA and version comment" {
     try std.testing.expect(!isPinnedActionUses(
         "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
     ));
+    try std.testing.expect(!isPinnedActionUses(
+        "mlugg/setup-zig@53fc45b17fe98b52f92ee5ea08ff48a85a3e7eb # v1",
+    ));
 }
 
 test "deny rules require approved URL hash and safe package files" {
