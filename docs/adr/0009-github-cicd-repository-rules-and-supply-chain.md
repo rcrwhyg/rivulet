@@ -4,6 +4,12 @@
 
 Accepted; amended by ADR 0013.
 
+CI amendment: PR-required grouped contexts are `linux-core`,
+`package-test-linux`, and `package-cross-windows`. macOS validation runs in
+`macos.yml` on schedule, manual dispatch, or the `needs-macos` pull-request
+label, and the release workflow runs `macos-verify` for the tagged commit before
+draft creation.
+
 ## Context
 
 Shared packages are consumed outside the Rivulet server and will eventually be

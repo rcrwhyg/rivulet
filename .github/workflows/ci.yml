@@ -13,9 +13,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Keep the monorepo CI within GitHub-hosted runner concurrency limits by
-# grouping checks by platform. scripts/check_packages.zig still runs every
-# package independently in its own directory.
+# Required PR checks run on Linux so shared macOS runner capacity never blocks
+# normal review. macOS validation lives in macos.yml and release.yml.
+# scripts/check_packages.zig still runs every package independently.
 jobs:
   linux-core:
     runs-on: ubuntu-latest
@@ -79,24 +79,3 @@ jobs:
           version: 0.17.1
       - name: Package Windows cross-builds
         run: zig run scripts/check_packages.zig -- --target x86_64-windows-gnu
-
-  macos:
-    runs-on: macos-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          version: 0.17.1
-      - name: Root tests
-        run: zig build test
-      - name: Root build
-        run: zig build
-      - name: Package formatting
-        run: zig run scripts/check_packages.zig -- --fmt
-      - name: Package tests
-        run: zig run scripts/check_packages.zig -- --test
-      - name: Package builds
-        run: zig run scripts/check_packages.zig -- --build

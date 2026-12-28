@@ -34,9 +34,10 @@ allowing justified dependencies.
      Rivulet-owned and isolate the third-party interface.
 
 2. **Cross-platform requirement.**
-   - External dependencies used by shared packages must build and pass the
-     required checks on Linux, macOS and Windows (`linux`, `macos`,
-     `windows`).
+   - External dependencies used by shared packages must build and pass
+     verification on Linux, macOS and Windows (`linux`, `macos`, `windows`).
+     Linux and Windows are PR gates; macOS is validated by the macOS workflow
+     and is required by the release workflow before draft creation.
    - FreeBSD remains an optional manual portability target unless a package
      later opts into it.
    - Do not depend on system-installed libraries or target-specific package

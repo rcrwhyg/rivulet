@@ -374,6 +374,7 @@ fn runStructure(io: Io, allocator: Allocator) !void {
         ".pre-commit-config.yaml",
         ".github/dependabot.yml",
         ".github/workflows/ci.yml",
+        ".github/workflows/macos.yml",
         ".github/workflows/release.yml",
         "docs/adr/0002-pure-zig-runtime.md",
         "docs/adr/0005-library-family-monorepo.md",
@@ -1572,6 +1573,7 @@ fn findPackages(
 fn checkWorkflowPins(allocator: Allocator, io: Io) !void {
     const workflow_paths = [_][]const u8{
         ".github/workflows/ci.yml",
+        ".github/workflows/macos.yml",
         ".github/workflows/release.yml",
     };
     for (workflow_paths) |path| {
