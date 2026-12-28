@@ -14,12 +14,43 @@ const Mode = enum {
     version_guard,
 };
 
+const DependencyOrigin = enum {
+    rivulet,
+    external,
+};
+
+const DependencyImplementation = enum {
+    zig,
+    c,
+};
+
+const DependencyCategory = enum {
+    general,
+    crypto_tls,
+};
+
+const DependencyLinkage = enum {
+    static,
+    dynamic,
+};
+
 const ApprovedDependency = struct {
     name: []const u8 = "",
     package: []const u8 = "",
+    origin: ?DependencyOrigin = null,
+    implementation: ?DependencyImplementation = null,
+    category: ?DependencyCategory = null,
+    linkage: ?DependencyLinkage = null,
+    linkage_exception: []const u8 = "",
     url: []const u8 = "",
     hash: []const u8 = "",
     license: []const u8 = "",
+    license_file: []const u8 = "",
+    license_sha256: []const u8 = "",
+    license_review_ref: []const u8 = "",
+    approval_ref: []const u8 = "",
+    security_review_ref: []const u8 = "",
+    platforms: []const []const u8 = &.{},
 };
 
 const Policy = struct {
@@ -29,26 +60,37 @@ const Policy = struct {
     package_module_prefix: []const u8 = "",
     forbidden_package_tokens: []const []const u8 = &.{},
     approved_packages: []const []const u8 = &.{},
-    pure_protocol_packages: []const []const u8 = &.{},
+    protocol_packages: []const []const u8 = &.{},
     required_package_files: []const []const u8 = &.{},
     allowed_package_entries: []const []const u8 = &.{},
     allowed_src_extensions: []const []const u8 = &.{},
     allowed_test_extensions: []const []const u8 = &.{},
-    forbidden_native_extensions: []const []const u8 = &.{},
+    forbidden_unapproved_native_extensions: []const []const u8 = &.{},
     forbidden_package_path_components: []const []const u8 = &.{},
+    allowed_dependency_licenses: []const []const u8 = &.{},
+    denied_dependency_licenses: []const []const u8 = &.{},
+    review_required_dependency_licenses: []const []const u8 = &.{},
+    required_dependency_platforms: []const []const u8 = &.{},
     approved_dependencies: []const ApprovedDependency = &.{},
 
     fn deinit(self: *Policy, allocator: Allocator) void {
         freeStrings(allocator, self.forbidden_package_tokens);
         freeStrings(allocator, self.approved_packages);
-        freeStrings(allocator, self.pure_protocol_packages);
+        freeStrings(allocator, self.protocol_packages);
         freeStrings(allocator, self.required_package_files);
         freeStrings(allocator, self.allowed_package_entries);
         freeStrings(allocator, self.allowed_src_extensions);
         freeStrings(allocator, self.allowed_test_extensions);
-        freeStrings(allocator, self.forbidden_native_extensions);
+        freeStrings(allocator, self.forbidden_unapproved_native_extensions);
         freeStrings(allocator, self.forbidden_package_path_components);
+        freeStrings(allocator, self.allowed_dependency_licenses);
+        freeStrings(allocator, self.denied_dependency_licenses);
+        freeStrings(allocator, self.review_required_dependency_licenses);
+        freeStrings(allocator, self.required_dependency_platforms);
         if (self.approved_dependencies.len != 0) {
+            for (self.approved_dependencies) |dependency| {
+                freeStrings(allocator, dependency.platforms);
+            }
             allocator.free(self.approved_dependencies);
         }
         self.* = undefined;
@@ -325,6 +367,7 @@ fn runStructure(io: Io, allocator: Allocator) !void {
         "ARCHITECTURE.md",
         "CONTRIBUTING.md",
         "SECURITY.md",
+        "THIRD_PARTY_NOTICES.md",
         "CODEOWNERS",
         "policy/deny.toml",
         "_typos.toml",
@@ -332,12 +375,15 @@ fn runStructure(io: Io, allocator: Allocator) !void {
         ".github/dependabot.yml",
         ".github/workflows/ci.yml",
         ".github/workflows/release.yml",
+        "docs/adr/0002-pure-zig-runtime.md",
+        "docs/adr/0005-library-family-monorepo.md",
         "docs/adr/0006-package-naming-and-dependency-boundaries.md",
         "docs/adr/0007-version-tag-and-release-governance.md",
         "docs/adr/0008-std-crypto-and-tls-direction.md",
         "docs/adr/0009-github-cicd-repository-rules-and-supply-chain.md",
         "docs/adr/0011-package-boundary-consolidation.md",
         "docs/adr/0012-package-scope-and-capability-boundaries.md",
+        "docs/adr/0013-external-dependency-and-c-interop-policy.md",
         "docs/governance/github-repository-rules.md",
     };
     for (required_governance_files) |path| {
@@ -364,6 +410,8 @@ fn runDeny(io: Io, allocator: Allocator, options: DenyOptions) !void {
     try validatePolicy(&policy);
 
     try requireNoSubmodules(io);
+    try auditApprovedDependencyLicenses(io, allocator, &policy);
+    try auditRepositoryNativePolicy(io, allocator, &policy);
     const packages = try findPackages(allocator, io, &policy);
     defer freeStrings(allocator, packages);
     if (options.release_package) |release_name| {
@@ -374,9 +422,9 @@ fn runDeny(io: Io, allocator: Allocator, options: DenyOptions) !void {
             return error.PackageNotFound;
         }
         if (!isListed(policy.approved_packages, release_name) or
-            !isListed(policy.pure_protocol_packages, release_name))
+            !isListed(policy.protocol_packages, release_name))
         {
-            std.debug.print("{s}: release target is not an approved pure package\n", .{
+            std.debug.print("{s}: release target is not an approved protocol package\n", .{
                 release_name,
             });
             return error.UnapprovedPackage;
@@ -406,6 +454,140 @@ fn runDeny(io: Io, allocator: Allocator, options: DenyOptions) !void {
     }
 }
 
+fn auditApprovedDependencyLicenses(
+    io: Io,
+    allocator: Allocator,
+    policy: *const Policy,
+) !void {
+    const notices = try readFile(
+        allocator,
+        io,
+        "THIRD_PARTY_NOTICES.md",
+    );
+    defer allocator.free(notices);
+    for (policy.approved_dependencies) |dependency| {
+        if (dependency.origin.? != .external) continue;
+        const license_text = try readFile(
+            allocator,
+            io,
+            dependency.license_file,
+        );
+        defer allocator.free(license_text);
+        if (license_text.len == 0) {
+            std.debug.print("{s}: dependency license file is empty\n", .{
+                dependency.license_file,
+            });
+            return error.EmptyLicenseFile;
+        }
+        if (!licenseTextHashMatches(
+            license_text,
+            dependency.license_sha256,
+        )) {
+            std.debug.print(
+                "{s}: dependency license hash mismatch for {s}\n",
+                .{ dependency.license_file, dependency.package },
+            );
+            return error.LicenseHashMismatch;
+        }
+        if (std.mem.indexOf(u8, notices, dependency.package) == null or
+            std.mem.indexOf(u8, notices, dependency.license) == null)
+        {
+            std.debug.print(
+                "THIRD_PARTY_NOTICES.md: missing {s} ({s})\n",
+                .{ dependency.package, dependency.license },
+            );
+            return error.ThirdPartyNoticeMissing;
+        }
+    }
+}
+
+fn auditRepositoryNativePolicy(
+    io: Io,
+    allocator: Allocator,
+    policy: *const Policy,
+) !void {
+    var entries: std.ArrayListUnmanaged(FsEntry) = .empty;
+    defer freeEntries(allocator, &entries);
+    try collectRepositoryEntries(allocator, io, &entries, true);
+    const c_linkage_approved = hasApprovedCImplementation(policy);
+    for (entries.items) |entry| {
+        if (entry.kind != .file) continue;
+        if (!isRivuletCodePath(entry.path)) continue;
+        if (hasForbiddenNativeExtension(
+            policy.forbidden_unapproved_native_extensions,
+            entry.path,
+        )) {
+            std.debug.print(
+                "{s}: unapproved native source or binary file\n",
+                .{entry.path},
+            );
+            return error.ForbiddenNativeFile;
+        }
+        if (!std.mem.endsWith(u8, entry.path, ".zig") or
+            std.mem.eql(u8, entry.path, "scripts/check_repository.zig"))
+        {
+            continue;
+        }
+        const source = try readFile(allocator, io, entry.path);
+        defer allocator.free(source);
+        if (std.mem.indexOf(u8, source, "@cImport") != null) {
+            std.debug.print("{s}: @cImport is forbidden in Zig 0.17\n", .{
+                entry.path,
+            });
+            return error.ForbiddenCImport;
+        }
+        if (std.mem.indexOf(u8, source, "linkSystemLibrary") != null) {
+            std.debug.print(
+                "{s}: system library linkage is forbidden; use a pinned dependency\n",
+                .{entry.path},
+            );
+            return error.ForbiddenSystemLibrary;
+        }
+        if (!c_linkage_approved and
+            std.mem.indexOf(u8, source, "linkLibC") != null)
+        {
+            std.debug.print(
+                "{s}: linkLibC requires an approved C dependency\n",
+                .{entry.path},
+            );
+            return error.ForbiddenLibCLinkage;
+        }
+    }
+}
+
+fn isRivuletCodePath(path: []const u8) bool {
+    return std.mem.startsWith(u8, path, "apps/") or
+        std.mem.startsWith(u8, path, "libs/") or
+        std.mem.startsWith(u8, path, "packages/") or
+        std.mem.startsWith(u8, path, "tests/") or
+        std.mem.startsWith(u8, path, "scripts/") or
+        std.mem.eql(u8, path, "build.zig");
+}
+
+fn hasApprovedCImplementation(policy: *const Policy) bool {
+    for (policy.approved_dependencies) |dependency| {
+        if (dependency.origin) |origin| {
+            if (origin == .external) {
+                if (dependency.implementation) |implementation| {
+                    if (implementation == .c) return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+fn sha256Hex(data: []const u8) [64]u8 {
+    var digest: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(data, &digest, .{});
+    return std.fmt.bytesToHex(digest, .lower);
+}
+
+fn licenseTextHashMatches(data: []const u8, expected: []const u8) bool {
+    const actual = sha256Hex(data);
+    return std.mem.eql(u8, expected, &actual);
+}
+
 fn runVersionGuard(
     io: Io,
     allocator: Allocator,
@@ -432,8 +614,8 @@ fn runVersionGuard(
         std.debug.print("{s}: package is not approved\n", .{package_name});
         return error.UnapprovedPackage;
     }
-    if (!isListed(policy.pure_protocol_packages, package_name)) {
-        std.debug.print("{s}: batch-0 package is not a pure protocol package\n", .{
+    if (!isListed(policy.protocol_packages, package_name)) {
+        std.debug.print("{s}: package is not an approved protocol package\n", .{
             package_name,
         });
         return error.UnapprovedPackage;
@@ -645,7 +827,7 @@ fn auditPackage(
             return error.UnexpectedPackageEntry;
         }
         if (hasForbiddenNativeExtension(
-            policy.forbidden_native_extensions,
+            policy.forbidden_unapproved_native_extensions,
             relative,
         )) {
             std.debug.print("{s}: forbidden native/binary file {s}\n", .{
@@ -758,13 +940,26 @@ fn auditPackageDependency(
         });
         return error.DependencyMissingHash;
     };
-    if (!isApprovedDependency(policy, dependency.key, url, hash)) {
+    const approved = findApprovedDependency(
+        policy,
+        dependency.key,
+        url,
+        hash,
+    ) orelse {
         std.debug.print("{s}: unapproved dependency {s} {s}\n", .{
             package_name,
             dependency.key,
             url,
         });
         return error.UnapprovedDependency;
+    };
+    if (approved.origin == .external) {
+        try auditExternalDependencyAttribution(
+            io,
+            allocator,
+            package_name,
+            approved,
+        );
     }
 }
 
@@ -836,7 +1031,7 @@ fn packageForDependencyKey(
 ) ?[]const u8 {
     if (!std.mem.startsWith(u8, key, "rivulet_")) return null;
     for (policy.approved_packages) |candidate| {
-        if (!isListed(policy.pure_protocol_packages, candidate)) continue;
+        if (!isListed(policy.protocol_packages, candidate)) continue;
         if (packageMatchesDependencyKey(candidate, key)) return candidate;
     }
     return null;
@@ -850,27 +1045,73 @@ fn isCanonicalWorkspaceDependencyPath(
     return std.mem.eql(u8, path[3..], target_package);
 }
 
-fn isApprovedDependency(
+fn findApprovedDependency(
     policy: *const Policy,
     key: []const u8,
     url: []const u8,
     hash: []const u8,
-) bool {
-    for (policy.approved_dependencies) |approved| {
+) ?*const ApprovedDependency {
+    for (policy.approved_dependencies) |*approved| {
         if (!std.mem.eql(u8, approved.name, key)) continue;
         if (!std.mem.eql(u8, approved.url, url)) continue;
         if (!std.mem.eql(u8, approved.hash, hash)) continue;
-        if (!isListed(policy.pure_protocol_packages, approved.package)) {
-            continue;
-        }
-        if (!packageMatchesDependencyKey(approved.package, approved.name)) {
-            continue;
+        if (approved.origin) |origin| {
+            if (origin == .rivulet) {
+                if (!isListed(policy.protocol_packages, approved.package)) {
+                    continue;
+                }
+                if (!packageMatchesDependencyKey(
+                    approved.package,
+                    approved.name,
+                )) {
+                    continue;
+                }
+            }
         }
         if (!std.mem.startsWith(u8, approved.url, "https://")) continue;
         if (!isValidPackageHash(approved.hash)) continue;
-        return true;
+        return approved;
     }
-    return false;
+    return null;
+}
+
+fn auditExternalDependencyAttribution(
+    io: Io,
+    allocator: Allocator,
+    package_name: []const u8,
+    dependency: *const ApprovedDependency,
+) !void {
+    const notice_path = try pathJoin(
+        allocator,
+        &.{ "packages", package_name, "NOTICE" },
+    );
+    defer allocator.free(notice_path);
+    const provenance_path = try pathJoin(
+        allocator,
+        &.{ "packages", package_name, "PROVENANCE.md" },
+    );
+    defer allocator.free(provenance_path);
+    const notice = try readFile(allocator, io, notice_path);
+    defer allocator.free(notice);
+    const provenance = try readFile(allocator, io, provenance_path);
+    defer allocator.free(provenance);
+    if (!dependencyNoticePresent(notice, dependency) or
+        std.mem.indexOf(u8, provenance, dependency.package) == null)
+    {
+        std.debug.print(
+            "{s}: external dependency {s} lacks NOTICE/Provenance attribution\n",
+            .{ package_name, dependency.package },
+        );
+        return error.DependencyAttributionMissing;
+    }
+}
+
+fn dependencyNoticePresent(
+    notice: []const u8,
+    dependency: *const ApprovedDependency,
+) bool {
+    return std.mem.indexOf(u8, notice, dependency.package) != null and
+        std.mem.indexOf(u8, notice, dependency.license) != null;
 }
 
 fn isValidPackageHash(hash: []const u8) bool {
@@ -900,7 +1141,7 @@ fn packageMatchesDependencyKey(
 }
 
 fn validatePolicy(policy: *const Policy) !void {
-    if (policy.schema_version != 1) return error.InvalidPolicy;
+    if (policy.schema_version != 2) return error.InvalidPolicy;
     if (!std.mem.eql(
         u8,
         policy.package_directory_prefix,
@@ -913,14 +1154,48 @@ fn validatePolicy(policy: *const Policy) !void {
         return error.InvalidPolicy;
     }
     if (policy.approved_packages.len == 0 or
-        policy.pure_protocol_packages.len == 0 or
+        policy.protocol_packages.len == 0 or
         policy.required_package_files.len == 0 or
         policy.allowed_package_entries.len == 0 or
-        policy.forbidden_package_tokens.len == 0)
+        policy.forbidden_package_tokens.len == 0 or
+        policy.allowed_dependency_licenses.len == 0 or
+        policy.denied_dependency_licenses.len == 0 or
+        policy.required_dependency_platforms.len == 0)
     {
         return error.InvalidPolicy;
     }
-    for (policy.pure_protocol_packages) |name| {
+    try validateIdentifierList(
+        policy.allowed_dependency_licenses,
+        false,
+    );
+    try validateIdentifierList(
+        policy.denied_dependency_licenses,
+        false,
+    );
+    try validateIdentifierList(
+        policy.review_required_dependency_licenses,
+        true,
+    );
+    try validateIdentifierList(
+        policy.required_dependency_platforms,
+        false,
+    );
+    for (policy.allowed_dependency_licenses) |allowed| {
+        if (isListed(policy.denied_dependency_licenses, allowed) or
+            isListed(
+                policy.review_required_dependency_licenses,
+                allowed,
+            ))
+        {
+            return error.InvalidPolicy;
+        }
+    }
+    for (policy.review_required_dependency_licenses) |review| {
+        if (isListed(policy.denied_dependency_licenses, review)) {
+            return error.InvalidPolicy;
+        }
+    }
+    for (policy.protocol_packages) |name| {
         if (!isListed(policy.approved_packages, name)) {
             return error.InvalidPolicy;
         }
@@ -933,22 +1208,265 @@ fn validatePolicy(policy: *const Policy) !void {
     for (policy.approved_packages) |name| {
         try validatePackageName(policy, name);
     }
-    for (policy.approved_dependencies) |dependency| {
+    for (policy.approved_dependencies, 0..) |dependency, index| {
         if (dependency.name.len == 0 or
             dependency.package.len == 0 or
+            dependency.origin == null or
+            dependency.implementation == null or
+            dependency.category == null or
+            dependency.linkage == null or
             dependency.url.len == 0 or
             dependency.hash.len == 0 or
-            dependency.license.len == 0)
+            dependency.license.len == 0 or
+            dependency.approval_ref.len == 0)
         {
             return error.InvalidPolicy;
         }
-        if (!isListed(policy.pure_protocol_packages, dependency.package)) {
+        for (policy.approved_dependencies[0..index]) |previous| {
+            if (std.mem.eql(u8, previous.name, dependency.name)) {
+                return error.InvalidPolicy;
+            }
+        }
+        if (!std.mem.startsWith(u8, dependency.url, "https://") or
+            !isValidPackageHash(dependency.hash))
+        {
             return error.InvalidPolicy;
         }
-        if (!isValidPackageHash(dependency.hash)) {
+        const requires_license_review = try validateLicenseExpression(
+            policy,
+            dependency.license,
+        );
+        if (requires_license_review and
+            dependency.license_review_ref.len == 0)
+        {
+            return error.MissingLicenseReview;
+        }
+        switch (dependency.origin.?) {
+            .rivulet => {
+                if (!isListed(policy.protocol_packages, dependency.package) or
+                    !packageMatchesDependencyKey(
+                        dependency.package,
+                        dependency.name,
+                    ) or
+                    dependency.implementation.? != .zig or
+                    dependency.linkage.? != .static)
+                {
+                    return error.InvalidPolicy;
+                }
+            },
+            .external => {
+                try validateExternalDependency(
+                    policy,
+                    &dependency,
+                );
+            },
+        }
+        if (dependency.category.? == .crypto_tls and
+            dependency.security_review_ref.len == 0)
+        {
+            return error.MissingSecurityReview;
+        }
+    }
+}
+
+fn validateExternalDependency(
+    policy: *const Policy,
+    dependency: *const ApprovedDependency,
+) !void {
+    if (dependency.linkage.? == .dynamic and
+        dependency.linkage_exception.len == 0)
+    {
+        return error.MissingLinkageException;
+    }
+    if (dependency.linkage.? == .static and
+        dependency.linkage_exception.len != 0)
+    {
+        return error.InvalidLinkageException;
+    }
+    if (dependency.license_file.len == 0 or
+        !std.mem.startsWith(
+            u8,
+            dependency.license_file,
+            "licenses/third-party/",
+        ) or
+        dependency.license_file.len <= "licenses/third-party/".len)
+    {
+        return error.InvalidLicenseFile;
+    }
+    const traversal = [_][]const u8{".."};
+    if (containsPathComponent(&traversal, dependency.license_file)) {
+        return error.InvalidLicenseFile;
+    }
+    if (!isLowerHexSha256(dependency.license_sha256)) {
+        return error.InvalidLicenseHash;
+    }
+    try validateIdentifierList(dependency.platforms, false);
+    for (policy.required_dependency_platforms) |required| {
+        if (!isListed(dependency.platforms, required)) {
             return error.InvalidPolicy;
         }
     }
+}
+
+fn validateIdentifierList(
+    values: []const []const u8,
+    allow_empty: bool,
+) !void {
+    if (!allow_empty and values.len == 0) return error.InvalidPolicy;
+    for (values, 0..) |value, index| {
+        if (!isValidPolicyIdentifier(value)) return error.InvalidPolicy;
+        for (values[0..index]) |previous| {
+            if (std.mem.eql(u8, previous, value)) {
+                return error.InvalidPolicy;
+            }
+        }
+    }
+}
+
+fn isValidPolicyIdentifier(value: []const u8) bool {
+    if (value.len == 0) return false;
+    for (value) |byte| {
+        const allowed = std.ascii.isAlphanumeric(byte) or
+            byte == '-' or byte == '.' or byte == '_' or byte == '+' or
+            byte == ':';
+        if (!allowed) return false;
+    }
+    return true;
+}
+
+fn isLowerHexSha256(value: []const u8) bool {
+    if (value.len != 64) return false;
+    for (value) |byte| {
+        const allowed = (byte >= '0' and byte <= '9') or
+            (byte >= 'a' and byte <= 'f');
+        if (!allowed) return false;
+    }
+    return true;
+}
+
+fn validateLicenseExpression(
+    policy: *const Policy,
+    expression: []const u8,
+) !bool {
+    if (expression.len == 0) return error.InvalidLicenseExpression;
+    var index: usize = 0;
+    var expect_operand = true;
+    var expect_exception = false;
+    var paren_depth: usize = 0;
+    var identifier_count: usize = 0;
+    var requires_review = false;
+    while (index < expression.len) {
+        while (index < expression.len and
+            std.ascii.isWhitespace(expression[index]))
+        {
+            index += 1;
+        }
+        if (index >= expression.len) break;
+        const token = if (expression[index] == '(' or
+            expression[index] == ')')
+        blk: {
+            const result = expression[index .. index + 1];
+            index += 1;
+            break :blk result;
+        } else blk: {
+            const start = index;
+            while (index < expression.len and
+                !std.ascii.isWhitespace(expression[index]) and
+                expression[index] != '(' and
+                expression[index] != ')')
+            {
+                index += 1;
+            }
+            break :blk expression[start..index];
+        };
+        if (expect_exception) {
+            if (try classifyLicenseIdentifier(policy, token) ==
+                .review_required)
+            {
+                requires_review = true;
+            }
+            expect_exception = false;
+            expect_operand = false;
+            continue;
+        }
+        if (expect_operand) {
+            if (std.mem.eql(u8, token, "(")) {
+                paren_depth += 1;
+                continue;
+            }
+            if (std.mem.eql(u8, token, ")") or
+                isLicenseOperator(token))
+            {
+                return error.InvalidLicenseExpression;
+            }
+            if (try classifyLicenseIdentifier(policy, token) ==
+                .review_required)
+            {
+                requires_review = true;
+            }
+            identifier_count += 1;
+            expect_operand = false;
+            continue;
+        }
+        if (std.mem.eql(u8, token, ")")) {
+            if (paren_depth == 0) return error.InvalidLicenseExpression;
+            paren_depth -= 1;
+            continue;
+        }
+        if (std.mem.eql(u8, token, "(")) {
+            return error.InvalidLicenseExpression;
+        }
+        if (std.mem.eql(u8, token, "AND") or
+            std.mem.eql(u8, token, "OR"))
+        {
+            expect_operand = true;
+            continue;
+        }
+        if (std.mem.eql(u8, token, "WITH")) {
+            expect_exception = true;
+            continue;
+        }
+        return error.InvalidLicenseExpression;
+    }
+    if (expect_operand or expect_exception or paren_depth != 0 or
+        identifier_count == 0)
+    {
+        return error.InvalidLicenseExpression;
+    }
+    return requires_review;
+}
+
+const LicenseClassification = enum {
+    allowed,
+    review_required,
+};
+
+fn classifyLicenseIdentifier(
+    policy: *const Policy,
+    identifier: []const u8,
+) !LicenseClassification {
+    if (!isValidPolicyIdentifier(identifier)) {
+        return error.InvalidLicenseExpression;
+    }
+    if (isListed(policy.denied_dependency_licenses, identifier)) {
+        return error.DeniedLicense;
+    }
+    if (isListed(policy.allowed_dependency_licenses, identifier)) {
+        return .allowed;
+    }
+    if (isListed(
+        policy.review_required_dependency_licenses,
+        identifier,
+    )) {
+        return .review_required;
+    }
+    return error.UnapprovedLicense;
+}
+
+fn isLicenseOperator(token: []const u8) bool {
+    return std.mem.eql(u8, token, "AND") or
+        std.mem.eql(u8, token, "OR") or
+        std.mem.eql(u8, token, "WITH");
 }
 
 fn validatePackageName(
@@ -1422,7 +1940,12 @@ fn parsePolicy(allocator: Allocator, text: []const u8) !Policy {
     var policy: Policy = .{};
     errdefer policy.deinit(allocator);
     var dependencies: std.ArrayListUnmanaged(ApprovedDependency) = .empty;
-    errdefer dependencies.deinit(allocator);
+    errdefer {
+        for (dependencies.items) |dependency| {
+            freeStrings(allocator, dependency.platforms);
+        }
+        dependencies.deinit(allocator);
+    }
     var in_approved_dependencies = false;
     var lines = std.mem.splitScalar(u8, text, '\n');
     while (lines.next()) |raw_line| {
@@ -1461,12 +1984,45 @@ fn parsePolicy(allocator: Allocator, text: []const u8) !Policy {
                 dep.name = try parseTomlString(value);
             } else if (std.mem.eql(u8, key, "package")) {
                 dep.package = try parseTomlString(value);
+            } else if (std.mem.eql(u8, key, "origin")) {
+                dep.origin = try parseDependencyOrigin(
+                    try parseTomlString(value),
+                );
+            } else if (std.mem.eql(u8, key, "implementation")) {
+                dep.implementation = try parseDependencyImplementation(
+                    try parseTomlString(value),
+                );
+            } else if (std.mem.eql(u8, key, "category")) {
+                dep.category = try parseDependencyCategory(
+                    try parseTomlString(value),
+                );
+            } else if (std.mem.eql(u8, key, "linkage")) {
+                dep.linkage = try parseDependencyLinkage(
+                    try parseTomlString(value),
+                );
+            } else if (std.mem.eql(u8, key, "linkage_exception")) {
+                dep.linkage_exception = try parseTomlString(value);
             } else if (std.mem.eql(u8, key, "url")) {
                 dep.url = try parseTomlString(value);
             } else if (std.mem.eql(u8, key, "hash")) {
                 dep.hash = try parseTomlString(value);
             } else if (std.mem.eql(u8, key, "license")) {
                 dep.license = try parseTomlString(value);
+            } else if (std.mem.eql(u8, key, "license_file")) {
+                dep.license_file = try parseTomlString(value);
+            } else if (std.mem.eql(u8, key, "license_sha256")) {
+                dep.license_sha256 = try parseTomlString(value);
+            } else if (std.mem.eql(u8, key, "license_review_ref")) {
+                dep.license_review_ref = try parseTomlString(value);
+            } else if (std.mem.eql(u8, key, "approval_ref")) {
+                dep.approval_ref = try parseTomlString(value);
+            } else if (std.mem.eql(u8, key, "security_review_ref")) {
+                dep.security_review_ref = try parseTomlString(value);
+            } else if (std.mem.eql(u8, key, "platforms")) {
+                dep.platforms = try parseTomlStringArray(
+                    allocator,
+                    value,
+                );
             } else {
                 return error.InvalidPolicy;
             }
@@ -1492,8 +2048,8 @@ fn parsePolicy(allocator: Allocator, text: []const u8) !Policy {
                 allocator,
                 value,
             );
-        } else if (std.mem.eql(u8, key, "pure_protocol_packages")) {
-            policy.pure_protocol_packages = try parseTomlStringArray(
+        } else if (std.mem.eql(u8, key, "protocol_packages")) {
+            policy.protocol_packages = try parseTomlStringArray(
                 allocator,
                 value,
             );
@@ -1517,8 +2073,50 @@ fn parsePolicy(allocator: Allocator, text: []const u8) !Policy {
                 allocator,
                 value,
             );
-        } else if (std.mem.eql(u8, key, "forbidden_native_extensions")) {
-            policy.forbidden_native_extensions = try parseTomlStringArray(
+        } else if (std.mem.eql(
+            u8,
+            key,
+            "forbidden_unapproved_native_extensions",
+        )) {
+            policy.forbidden_unapproved_native_extensions =
+                try parseTomlStringArray(
+                    allocator,
+                    value,
+                );
+        } else if (std.mem.eql(
+            u8,
+            key,
+            "allowed_dependency_licenses",
+        )) {
+            policy.allowed_dependency_licenses = try parseTomlStringArray(
+                allocator,
+                value,
+            );
+        } else if (std.mem.eql(
+            u8,
+            key,
+            "denied_dependency_licenses",
+        )) {
+            policy.denied_dependency_licenses = try parseTomlStringArray(
+                allocator,
+                value,
+            );
+        } else if (std.mem.eql(
+            u8,
+            key,
+            "review_required_dependency_licenses",
+        )) {
+            policy.review_required_dependency_licenses =
+                try parseTomlStringArray(
+                    allocator,
+                    value,
+                );
+        } else if (std.mem.eql(
+            u8,
+            key,
+            "required_dependency_platforms",
+        )) {
+            policy.required_dependency_platforms = try parseTomlStringArray(
                 allocator,
                 value,
             );
@@ -1537,6 +2135,32 @@ fn parsePolicy(allocator: Allocator, text: []const u8) !Policy {
     }
     policy.approved_dependencies = try dependencies.toOwnedSlice(allocator);
     return policy;
+}
+
+fn parseDependencyOrigin(value: []const u8) !DependencyOrigin {
+    if (std.mem.eql(u8, value, "rivulet")) return .rivulet;
+    if (std.mem.eql(u8, value, "external")) return .external;
+    return error.InvalidPolicy;
+}
+
+fn parseDependencyImplementation(
+    value: []const u8,
+) !DependencyImplementation {
+    if (std.mem.eql(u8, value, "zig")) return .zig;
+    if (std.mem.eql(u8, value, "c")) return .c;
+    return error.InvalidPolicy;
+}
+
+fn parseDependencyCategory(value: []const u8) !DependencyCategory {
+    if (std.mem.eql(u8, value, "general")) return .general;
+    if (std.mem.eql(u8, value, "crypto_tls")) return .crypto_tls;
+    return error.InvalidPolicy;
+}
+
+fn parseDependencyLinkage(value: []const u8) !DependencyLinkage {
+    if (std.mem.eql(u8, value, "static")) return .static;
+    if (std.mem.eql(u8, value, "dynamic")) return .dynamic;
+    return error.InvalidPolicy;
 }
 
 fn parseTomlStringArray(
@@ -2134,19 +2758,19 @@ test "manifest parser detects forbidden path and git dependencies" {
     try std.testing.expect(git_manifest.dependencies[0].git);
 }
 
-test "workspace dependencies require canonical approved pure protocol siblings" {
+test "workspace dependencies require canonical approved protocol siblings" {
     const approved_packages = [_][]const u8{
         "rivulet-ice",
         "rivulet-rtp",
         "rivulet-stun",
     };
-    const pure_protocol_packages = [_][]const u8{
+    const protocol_packages = [_][]const u8{
         "rivulet-ice",
         "rivulet-stun",
     };
     const policy: Policy = .{
         .approved_packages = &approved_packages,
-        .pure_protocol_packages = &pure_protocol_packages,
+        .protocol_packages = &protocol_packages,
     };
     try std.testing.expectEqualStrings(
         "rivulet-stun",
@@ -2197,38 +2821,77 @@ test "deny rules require approved URL hash and safe package files" {
     const approved_dependencies = [_]ApprovedDependency{.{
         .name = "rivulet_stun",
         .package = "rivulet-stun",
+        .origin = .rivulet,
+        .implementation = .zig,
+        .category = .general,
+        .linkage = .static,
         .url = "https://example.invalid/rivulet-stun-0.1.0.tar.gz",
         .hash = "1220abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
         .license = "Apache-2.0 OR MIT",
+        .approval_ref = "ADR-0013",
     }};
-    const pure_packages = [_][]const u8{"rivulet-stun"};
+    const protocol_packages = [_][]const u8{"rivulet-stun"};
     const policy: Policy = .{
-        .pure_protocol_packages = &pure_packages,
+        .protocol_packages = &protocol_packages,
         .approved_dependencies = &approved_dependencies,
     };
-    try std.testing.expect(isApprovedDependency(
+    try std.testing.expect(findApprovedDependency(
         &policy,
         "rivulet_stun",
         approved_dependencies[0].url,
         approved_dependencies[0].hash,
-    ));
-    try std.testing.expect(!isApprovedDependency(
+    ) != null);
+    try std.testing.expect(findApprovedDependency(
         &policy,
         "rivulet_stun",
         "https://example.invalid/other.tar.gz",
         approved_dependencies[0].hash,
-    ));
-    try std.testing.expect(!isApprovedDependency(
+    ) == null);
+    try std.testing.expect(findApprovedDependency(
         &policy,
         "rivulet_stun",
         approved_dependencies[0].url,
         "0123456789abcdef0123456789abcdef0123456789abcdef",
-    ));
-    try std.testing.expect(!isApprovedDependency(
+    ) == null);
+    try std.testing.expect(findApprovedDependency(
         &policy,
         "rivulet_net",
         approved_dependencies[0].url,
         approved_dependencies[0].hash,
+    ) == null);
+
+    const external_dependency = ApprovedDependency{
+        .name = "mbedtls",
+        .package = "mbedtls",
+        .origin = .external,
+        .implementation = .c,
+        .category = .crypto_tls,
+        .linkage = .static,
+        .url = "https://example.invalid/mbedtls.tar.gz",
+        .hash = approved_dependencies[0].hash,
+        .license = "Apache-2.0",
+        .license_file = "licenses/third-party/mbedtls.txt",
+        .license_sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        .approval_ref = "ADR-0013",
+        .security_review_ref = "SEC-001",
+        .platforms = &[_][]const u8{ "linux", "macos", "windows" },
+    };
+    const external_policy: Policy = .{
+        .approved_dependencies = &[_]ApprovedDependency{external_dependency},
+    };
+    try std.testing.expect(findApprovedDependency(
+        &external_policy,
+        "mbedtls",
+        external_dependency.url,
+        external_dependency.hash,
+    ) != null);
+    try std.testing.expect(dependencyNoticePresent(
+        "mbedtls is licensed under Apache-2.0",
+        &external_dependency,
+    ));
+    try std.testing.expect(!dependencyNoticePresent(
+        "mbedtls is licensed under MIT",
+        &external_dependency,
     ));
     try std.testing.expect(isValidPackageHash(
         "rivulet_stun-0.1.0-AQAAAER5AAAiQpi4hofWyc23KI00XipKYgmmZsq4LdcW",
@@ -2283,31 +2946,233 @@ test "deny rules require approved URL hash and safe package files" {
 
 test "policy parser reads naming registry and dependency approvals" {
     const source =
-        \\schema_version = 1
+        \\schema_version = 2
         \\package_directory_prefix = "packages/rivulet-"
         \\package_symbol_prefix = "rivulet_"
         \\package_module_prefix = "rivulet_"
         \\forbidden_package_tokens = ["wire", "codec", "core"]
         \\approved_packages = ["rivulet-stun"]
-        \\pure_protocol_packages = ["rivulet-stun"]
+        \\protocol_packages = ["rivulet-stun"]
         \\required_package_files = ["build.zig", "build.zig.zon"]
         \\allowed_package_entries = ["build.zig", "build.zig.zon", "src"]
         \\allowed_src_extensions = [".zig"]
         \\allowed_test_extensions = [".zig"]
-        \\forbidden_native_extensions = [".c", ".S"]
+        \\forbidden_unapproved_native_extensions = [".c", ".S"]
         \\forbidden_package_path_components = ["AGENTS.md"]
+        \\allowed_dependency_licenses = ["MIT", "Apache-2.0"]
+        \\denied_dependency_licenses = ["GPL-3.0-only"]
+        \\review_required_dependency_licenses = ["MPL-2.0"]
+        \\required_dependency_platforms = ["linux", "macos", "windows"]
         \\[[approved_dependencies]]
         \\name = "rivulet_stun"
         \\package = "rivulet-stun"
+        \\origin = "rivulet"
+        \\implementation = "zig"
+        \\category = "general"
+        \\linkage = "static"
+        \\linkage_exception = ""
         \\url = "https://example.invalid/rivulet-stun.tar.gz"
         \\hash = "1220abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
         \\license = "Apache-2.0 OR MIT"
+        \\license_file = ""
+        \\license_sha256 = ""
+        \\license_review_ref = ""
+        \\approval_ref = "ADR-0013"
+        \\security_review_ref = ""
+        \\platforms = ["linux", "macos", "windows"]
     ;
     var policy = try parsePolicy(std.testing.allocator, source);
     defer policy.deinit(std.testing.allocator);
-    try std.testing.expectEqual(@as(u32, 1), policy.schema_version);
+    try std.testing.expectEqual(@as(u32, 2), policy.schema_version);
     try std.testing.expectEqual(@as(usize, 1), policy.approved_packages.len);
     try std.testing.expectEqual(@as(usize, 1), policy.approved_dependencies.len);
+    try std.testing.expectEqual(
+        DependencyOrigin.rivulet,
+        policy.approved_dependencies[0].origin.?,
+    );
+    try std.testing.expectEqual(
+        DependencyCategory.general,
+        policy.approved_dependencies[0].category.?,
+    );
+    try std.testing.expectEqual(
+        @as(usize, 3),
+        policy.approved_dependencies[0].platforms.len,
+    );
+}
+
+test "license expressions enforce allow deny and review policy" {
+    const allowed = [_][]const u8{ "MIT", "Apache-2.0" };
+    const denied = [_][]const u8{"GPL-3.0-only"};
+    const review = [_][]const u8{"MPL-2.0"};
+    const policy: Policy = .{
+        .allowed_dependency_licenses = &allowed,
+        .denied_dependency_licenses = &denied,
+        .review_required_dependency_licenses = &review,
+    };
+    try std.testing.expect(!(try validateLicenseExpression(
+        &policy,
+        "MIT OR Apache-2.0",
+    )));
+    try std.testing.expect(!(try validateLicenseExpression(
+        &policy,
+        "(MIT OR Apache-2.0)",
+    )));
+    try std.testing.expect(try validateLicenseExpression(
+        &policy,
+        "MIT AND MPL-2.0",
+    ));
+    try std.testing.expectError(
+        error.DeniedLicense,
+        validateLicenseExpression(&policy, "GPL-3.0-only"),
+    );
+    try std.testing.expectError(
+        error.UnapprovedLicense,
+        validateLicenseExpression(&policy, "Proprietary"),
+    );
+    try std.testing.expectError(
+        error.InvalidLicenseExpression,
+        validateLicenseExpression(&policy, "MIT OR"),
+    );
+    try std.testing.expectError(
+        error.InvalidLicenseExpression,
+        validateLicenseExpression(&policy, "(MIT"),
+    );
+    const digest = sha256Hex("abc");
+    try std.testing.expectEqualStrings(
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        &digest,
+    );
+    try std.testing.expect(licenseTextHashMatches(
+        "abc",
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    ));
+    try std.testing.expect(!licenseTextHashMatches(
+        "abd",
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    ));
+}
+
+test "deny policy validates license files platforms linkage and crypto review" {
+    const approved_packages = [_][]const u8{"rivulet-stun"};
+    const protocol_packages = [_][]const u8{"rivulet-stun"};
+    const required_files = [_][]const u8{"build.zig"};
+    const allowed_entries = [_][]const u8{"build.zig"};
+    const allowed_src = [_][]const u8{".zig"};
+    const allowed_tests = [_][]const u8{".zig"};
+    const forbidden_tokens = [_][]const u8{"wire"};
+    const forbidden_native = [_][]const u8{".c"};
+    const allowed_licenses = [_][]const u8{ "MIT", "Apache-2.0" };
+    const denied_licenses = [_][]const u8{"GPL-3.0-only"};
+    const review_licenses = [_][]const u8{"MPL-2.0"};
+    const required_platforms = [_][]const u8{ "linux", "macos", "windows" };
+    const valid_platforms = [_][]const u8{ "linux", "macos", "windows" };
+    const short_platforms = [_][]const u8{ "linux", "macos" };
+    const base_dependency = ApprovedDependency{
+        .name = "mbedtls",
+        .package = "mbedtls",
+        .origin = .external,
+        .implementation = .c,
+        .category = .crypto_tls,
+        .linkage = .static,
+        .url = "https://example.invalid/mbedtls.tar.gz",
+        .hash = "1220abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+        .license = "MPL-2.0",
+        .license_file = "licenses/third-party/mbedtls.txt",
+        .license_sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        .license_review_ref = "LICENSE-REVIEW-001",
+        .approval_ref = "ADR-0013",
+        .security_review_ref = "SEC-001",
+        .platforms = &valid_platforms,
+    };
+    const valid_dependencies = [_]ApprovedDependency{base_dependency};
+    const base_policy: Policy = .{
+        .schema_version = 2,
+        .package_directory_prefix = "packages/rivulet-",
+        .package_symbol_prefix = "rivulet_",
+        .package_module_prefix = "rivulet_",
+        .forbidden_package_tokens = &forbidden_tokens,
+        .approved_packages = &approved_packages,
+        .protocol_packages = &protocol_packages,
+        .required_package_files = &required_files,
+        .allowed_package_entries = &allowed_entries,
+        .allowed_src_extensions = &allowed_src,
+        .allowed_test_extensions = &allowed_tests,
+        .forbidden_unapproved_native_extensions = &forbidden_native,
+        .allowed_dependency_licenses = &allowed_licenses,
+        .denied_dependency_licenses = &denied_licenses,
+        .review_required_dependency_licenses = &review_licenses,
+        .required_dependency_platforms = &required_platforms,
+        .approved_dependencies = &valid_dependencies,
+    };
+    try validatePolicy(&base_policy);
+
+    var dynamic = base_dependency;
+    dynamic.linkage = .dynamic;
+    const dynamic_dependencies = [_]ApprovedDependency{dynamic};
+    var dynamic_policy = base_policy;
+    dynamic_policy.approved_dependencies = &dynamic_dependencies;
+    try std.testing.expectError(
+        error.MissingLinkageException,
+        validatePolicy(&dynamic_policy),
+    );
+
+    var no_security = base_dependency;
+    no_security.security_review_ref = "";
+    const no_security_dependencies = [_]ApprovedDependency{no_security};
+    var no_security_policy = base_policy;
+    no_security_policy.approved_dependencies = &no_security_dependencies;
+    try std.testing.expectError(
+        error.MissingSecurityReview,
+        validatePolicy(&no_security_policy),
+    );
+
+    var no_license_review = base_dependency;
+    no_license_review.license_review_ref = "";
+    const no_license_review_dependencies =
+        [_]ApprovedDependency{no_license_review};
+    var no_license_review_policy = base_policy;
+    no_license_review_policy.approved_dependencies =
+        &no_license_review_dependencies;
+    try std.testing.expectError(
+        error.MissingLicenseReview,
+        validatePolicy(&no_license_review_policy),
+    );
+
+    var short_platform = base_dependency;
+    short_platform.platforms = &short_platforms;
+    const short_platform_dependencies =
+        [_]ApprovedDependency{short_platform};
+    var short_platform_policy = base_policy;
+    short_platform_policy.approved_dependencies =
+        &short_platform_dependencies;
+    try std.testing.expectError(
+        error.InvalidPolicy,
+        validatePolicy(&short_platform_policy),
+    );
+
+    var bad_license_file = base_dependency;
+    bad_license_file.license_file = "packages/rivulet-stun/LICENSE-MIT";
+    const bad_license_file_dependencies =
+        [_]ApprovedDependency{bad_license_file};
+    var bad_license_file_policy = base_policy;
+    bad_license_file_policy.approved_dependencies =
+        &bad_license_file_dependencies;
+    try std.testing.expectError(
+        error.InvalidLicenseFile,
+        validatePolicy(&bad_license_file_policy),
+    );
+
+    var bad_license_hash = base_dependency;
+    bad_license_hash.license_sha256 = "deadbeef";
+    const bad_license_hash_dependencies =
+        [_]ApprovedDependency{bad_license_hash};
+    var bad_license_hash_policy = base_policy;
+    bad_license_hash_policy.approved_dependencies =
+        &bad_license_hash_dependencies;
+    try std.testing.expectError(
+        error.InvalidLicenseHash,
+        validatePolicy(&bad_license_hash_policy),
+    );
 }
 
 test "changelog matching is exact to the version heading" {

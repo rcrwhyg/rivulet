@@ -1,7 +1,7 @@
 # Rivulet shared-package dependency and content policy.
 # This file is machine-read by scripts/check_repository.zig.
 
-schema_version = 1
+schema_version = 2
 package_directory_prefix = "packages/rivulet-"
 package_symbol_prefix = "rivulet_"
 package_module_prefix = "rivulet_"
@@ -32,9 +32,11 @@ approved_packages = [
   "rivulet-sip",
 ]
 
-# Approved public packages are pure protocol components. They may depend only
-# on the Zig standard library and other approved pure protocol packages.
-pure_protocol_packages = [
+# Rivulet-owned protocol packages may depend on the Zig standard library,
+# other approved protocol packages, and approved external dependencies under
+# ADR 0013. Approved external dependencies are recorded in
+# [[approved_dependencies]] below.
+protocol_packages = [
   "rivulet-rtp",
   "rivulet-rtp-h264",
   "rivulet-sdp",
@@ -76,7 +78,7 @@ allowed_package_entries = [
 allowed_src_extensions = [".zig"]
 allowed_test_extensions = [".zig", ".json", ".txt", ".bin", ".pcap"]
 
-forbidden_native_extensions = [
+forbidden_unapproved_native_extensions = [
   ".c",
   ".cc",
   ".cpp",
@@ -96,6 +98,11 @@ forbidden_native_extensions = [
   ".dll",
 ]
 
+# Native source or prebuilt binary files in Rivulet-owned trees are rejected.
+# Approved C libraries enter as pinned external dependencies and are checked
+# by the license, linkage and platform rules below rather than vendored as
+# unapproved files.
+
 forbidden_package_path_components = [
   ".git",
   ".github",
@@ -106,17 +113,82 @@ forbidden_package_path_components = [
   "apps",
 ]
 
-# External dependencies require an explicit approval block containing a URL,
-# fixed hash and license. No entries are currently approved.
-# Development workspace manifests may reference another approved pure-protocol
-# sibling package only through its canonical sibling path (for example,
+# Every dependency license must be checked by the deny audit. SPDX identifiers
+# in allowed_dependency_licenses need no extra review; identifiers in
+# review_required_dependency_licenses require a non-empty license_review_ref;
+# identifiers in denied_dependency_licenses are rejected. Identifiers used
+# after WITH must also appear in one of these lists. Any denied identifier in
+# an SPDX expression rejects the dependency.
+allowed_dependency_licenses = [
+  "MIT",
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Zlib",
+  "BSL-1.0",
+]
+
+review_required_dependency_licenses = [
+  "MPL-2.0",
+  "LGPL-2.1-only",
+  "LGPL-2.1-or-later",
+  "LGPL-3.0-only",
+  "LGPL-3.0-or-later",
+]
+
+denied_dependency_licenses = [
+  "GPL-2.0-only",
+  "GPL-2.0-or-later",
+  "GPL-3.0-only",
+  "GPL-3.0-or-later",
+  "AGPL-3.0-only",
+  "AGPL-3.0-or-later",
+  "SSPL-1.0",
+  "BUSL-1.1",
+]
+
+# External dependencies must support every required shared-package platform.
+# FreeBSD remains an optional manual portability target and may be added to
+# an individual dependency's platforms list when verified.
+required_dependency_platforms = [
+  "linux",
+  "macos",
+  "windows",
+]
+
+# External dependencies require an explicit approval block. Every field is
+# validated by `scripts/check_repository.zig -- deny`, including:
+# - SPDX license expression and license-class allow/review/deny lists;
+# - the checked-in license file and its SHA-256;
+# - cross-platform support and static-link preference;
+# - security review for crypto_tls dependencies.
+#
+# Development workspace manifests may reference another approved Rivulet
+# protocol package only through its canonical sibling path (for example,
 # ".path = \"../rivulet-stun\""). Release audits reject every path, Git and
-# submodule dependency; published dependencies require the URL + fixed hash
-# block form below.
+# submodule dependency; published dependencies require URL plus fixed hash.
+# No external dependency is currently approved.
+#
+# A Rivulet package dependency uses origin = "rivulet",
+# implementation = "zig", linkage = "static", package = "rivulet-<name>",
+# matching name = "rivulet_<name>", an allowed license expression, URL/hash
+# and approval_ref. External license-file/platform fields are unnecessary.
 #
 # [[approved_dependencies]]
-# name = "rivulet_stun"
-# package = "rivulet-stun"
-# url = "https://github.com/rcrwhyg/rivulet/releases/download/rivulet-stun-v0.1.0/rivulet-stun-0.1.0.tar.gz"
+# name = "example_c_library"
+# package = "example-c-library"
+# origin = "external"
+# implementation = "c"
+# category = "crypto_tls"
+# linkage = "static"
+# linkage_exception = ""
+# url = "https://example.invalid/example-c-library-1.0.0.tar.gz"
 # hash = "<fixed-zig-package-hash>"
-# license = "Apache-2.0 OR MIT"
+# license = "Apache-2.0"
+# license_file = "licenses/third-party/example-c-library.txt"
+# license_sha256 = "<64-lowercase-hex-sha256>"
+# license_review_ref = ""
+# approval_ref = "docs/adr/0013-external-dependency-and-c-interop-policy.md"
+# security_review_ref = "<security-review-id>"
+# platforms = ["linux", "macos", "windows"]

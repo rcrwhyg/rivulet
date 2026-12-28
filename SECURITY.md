@@ -25,22 +25,31 @@ Security-sensitive areas include:
 - ingress parsing;
 - egress generation;
 - DTLS/TLS/SRTP;
-- `std.crypto` usage and Zig toolchain upgrades;
+- `std.crypto`, approved crypto/TLS dependencies and Zig toolchain upgrades;
+- license, provenance and supply-chain checks for external dependencies;
 - buffer ownership and lifecycle;
 - path traversal and file recording;
 - webhook/API trust boundaries.
 
 ## Cryptography and TLS
 
-- `std.crypto` is the only approved base cryptographic provider.
+- Prefer `std.crypto` and the Zig standard library first, then maintained
+  Zig ecosystem libraries, then approved cross-platform C libraries when the
+  preferred options do not meet the requirement.
+- Third-party crypto/TLS libraries are allowed as candidates under ADR 0013,
+  but each library requires explicit per-library approval, license and
+  provenance checks, cross-platform evidence and a security review reference.
+- Crypto/TLS dependencies must be recorded in `policy/deny.toml` with
+  `category = "crypto_tls"`, pinned URL plus fixed hash and static linkage
+  preferred.
 - Zig 0.17.1 has `std.crypto.tls.Client` but no TLS server. TLS server support
-  remains explicitly deferred; do not treat a community TLS server option as
-  approved before review.
+  remains explicitly deferred; a Zig or C TLS server option is not approved
+  before a concrete requirement and the security review in ADR 0008/0013.
 - `std.crypto.tls.Client` is not automatically production-approved. Review
   protocol coverage, certificate validation, ALPN/SNI, stability and tests
   before enabling it in a release feature.
-- Zig upgrades must rerun protocol vectors, negative authentication tests,
-  tamper tests and replay tests.
+- Zig upgrades and approved crypto/TLS library upgrades must rerun protocol
+  vectors, negative authentication tests, tamper tests and replay tests.
 - SRT encryption currently supports AES-128/AES-256 AES-CTR using
   PBKDF2-HMAC-SHA1 (2048 iterations), RFC 3394 key wrap and `SECDIST`
   per-direction keys. SRT AES-CTR has no authentication tag; AES-192 and

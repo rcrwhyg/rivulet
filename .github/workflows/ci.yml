@@ -37,14 +37,12 @@ jobs:
         run: zig run scripts/check_repository.zig -- typos
       - name: Structure audit
         run: zig run scripts/check_repository.zig -- structure
-      - name: Dependency deny audit
+      - name: License, dependency and native-source deny audit
         run: zig run scripts/check_repository.zig -- deny
       - name: Governance checker self-tests
         run: |
           zig test scripts/check_repository.zig
           zig test scripts/check_packages.zig
-      - name: Pure-Zig policy
-        run: ./scripts/check_pure_zig.sh
       - name: Root tests
         run: zig build test
       - name: Root build

@@ -25,15 +25,8 @@ repos:
         always_run: true
 
       - id: rivulet-deny
-        name: Rivulet dependency and package deny policy
+        name: Rivulet license, dependency and native-source deny policy
         entry: zig run scripts/check_repository.zig -- deny
-        language: system
-        pass_filenames: false
-        always_run: true
-
-      - id: rivulet-pure-zig
-        name: Rivulet pure-Zig policy
-        entry: ./scripts/check_pure_zig.sh
         language: system
         pass_filenames: false
         always_run: true

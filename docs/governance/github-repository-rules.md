@@ -15,8 +15,7 @@ these settings in GitHub.
   - pre-commit equivalent checks;
   - typos;
   - package structure audit;
-  - dependency deny audit;
-  - pure-Zig policy;
+  - license, dependency and native-source deny audit;
   - Linux and macOS root tests;
   - existing Linux root cross-target builds;
   - independent package formatting, tests and builds on Linux;

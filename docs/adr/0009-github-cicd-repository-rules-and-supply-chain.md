@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted; amended by ADR 0013.
 
 ## Context
 
@@ -32,8 +32,7 @@ release incidents difficult to audit.
    - pre-commit-equivalent repository hygiene checks;
    - typos checks;
    - structure and naming audit;
-   - dependency and package-content deny audit;
-   - pure-Zig policy checks;
+   - dependency, license, native-source and package-content deny audit;
    - root Linux/macOS tests and builds;
    - existing Linux cross-target builds;
    - independent test/build checks for every discovered package, including
@@ -48,14 +47,22 @@ release incidents difficult to audit.
 6. Package dependency deny policy rejects:
    - `.path`, Git and submodule dependencies in release packages;
    - dependencies not listed as approved URL plus fixed hash entries;
-   - non-std dependencies outside approved pure protocol packages;
-   - unapproved C/C++/assembly sources and prebuilt or dynamic libraries;
-   - packages missing license, NOTICE, provenance or required allowlisted
-     content.
+   - workspace dependencies outside approved Rivulet protocol packages;
+   - external dependencies without an approved ADR 0013 record covering
+     required platforms, static linkage or an explicit linkage exception;
+   - missing, invalid, denied or unreviewed SPDX license expressions;
+   - missing or mismatched third-party license files, SHA-256 hashes,
+     `THIRD_PARTY_NOTICES.md` entries or package NOTICE/provenance records;
+   - unapproved C/C++/assembly sources, prebuilt binaries or dynamic
+     libraries;
+   - crypto/TLS dependencies without a `crypto_tls` category and security
+     review reference;
+   - packages missing Rivulet license, NOTICE, provenance or required
+     allowlisted content.
 7. Formal releases are built only from clean tagged checkouts. The release
    workflow verifies tag/manifest/CHANGELOG agreement, zero major version,
-   protected-main ancestry, passed CI, dependency policy and package content
-   before creating a draft release.
+   protected-main ancestry, passed CI, dependency and license policy, and
+   package content before creating a draft release.
 8. Draft creation and final publication are separated by protected environment
    approval. Release assets are never overwritten. Automation publishes
    `SHA256SUMS`, the Zig package hash and `release-manifest.json`, and runs a
@@ -67,6 +74,9 @@ release incidents difficult to audit.
 
 - Workflow updates require explicit SHA review rather than trusting movable
   action tags.
+- The deny audit is the single source of truth for dependency approval,
+  license compliance, platform coverage, linkage preference and native-source
+  boundaries.
 - Release provenance ties a published archive to a protected commit, passed
   CI, package policy and human approval.
 - Repository maintainers must configure branch protection, Tag Rulesets,

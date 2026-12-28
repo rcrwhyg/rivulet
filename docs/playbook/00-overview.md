@@ -16,8 +16,10 @@ Rivulet 是一个独立设计的纯 Zig 流媒体服务内核和库家族，目�
 
 ## 2. 不可妥协原则
 
-1. 运行时逻辑使用 Zig 实现；不引入未经批准的第三方 C/C++ 运行时依赖。
-2. 基础密码学原语只使用经批准的 `std.crypto`；具体规则见 ADR 0008。
+1. Zig 优先；经批准的跨平台外部依赖（包括 C 库）可以接入，许可证、
+   平台、静态链接与安全审查规则见 ADR 0013 和 `policy/deny.toml`。
+2. 密码学与 TLS 依赖按“Zig 标准库 → Zig 生态 → 经批准的 C 库”顺序评估；
+   具体规则见 ADR 0008 和 ADR 0013。
 3. 协议解析、编解码和状态机保持 sans-I/O，socket、定时器和事件循环由传输
    适配器拥有。
 4. 内存、队列、缓冲区、状态表和重放窗口都必须有显式上限与所有权约定。
@@ -44,7 +46,7 @@ libs/formats, libs/config, libs/observability, libs/server
   容器与分发原语、配置校验、事件/指标、Control API 与服务端适配
 
 packages/rivulet-*
-  可独立消费的纯协议包；依赖规则见 ADR 0006、ADR 0012 和
+  可独立消费的协议包；依赖规则见 ADR 0006、ADR 0012、ADR 0013 和
   policy/deny.toml
 ```
 

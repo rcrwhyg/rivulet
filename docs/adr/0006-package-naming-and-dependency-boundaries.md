@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted; amended by ADR 0011, ADR 0012 and ADR 0013.
 
 ## Context
 
@@ -59,17 +59,21 @@ protocol implementation.
 5. Architecture layers are expressed through package boundaries, dependency
    direction, structure audits and dependency-deny policy, not through public
    package names.
-6. A pure protocol package may depend on the Zig standard library and other
-   approved pure protocol packages. For example, `rivulet-ice` may depend on
-   `rivulet-stun`.
+6. A Rivulet protocol package may depend on the Zig standard library, other
+   approved Rivulet protocol packages, and approved external dependencies
+   under ADR 0013. For example, `rivulet-ice` may depend on `rivulet-stun`,
+   and an approved cross-platform library may supply a codec, cryptographic
+   or transport capability.
 7. Pure protocol packages must not depend on media pipelines, network or
    event-loop adapters, server/registry/control layers, configuration,
    observability or Prometheus metrics, or product/application layers.
 8. Release package dependencies use approved URL plus fixed hash entries.
    `.path`, Git and submodule dependencies are forbidden in release package
    manifests. Development workspace manifests may reference another approved
-   pure protocol sibling package only through its canonical
-   `../rivulet-<name>` path; release audits reject workspace path dependencies.
+   Rivulet protocol sibling package only through its canonical
+   `../rivulet-<name>` path; release audits reject workspace path
+   dependencies. External dependencies must also satisfy ADR 0013 license,
+   cross-platform, static-link and security-review gates.
 9. Adding a public package name requires updating this ADR, the package
    registry in `policy/deny.toml`, and the structure/dependency audit in the
    same review.
@@ -81,6 +85,7 @@ protocol implementation.
 - External consumers see protocol-oriented names rather than Rivulet's
   internal layering.
 - Package dependency direction can evolve without renaming public packages.
-- `policy/deny.toml` and `scripts/check_repository.zig` become the executable
-  source of truth for package naming and dependency checks.
+- `policy/deny.toml` and `scripts/check_repository.zig -- deny` become the
+  executable source of truth for package naming, dependency, license and
+  native-source checks.
 - Premature package creation and mass migration are explicitly avoided.

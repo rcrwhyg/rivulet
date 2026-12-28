@@ -1,9 +1,11 @@
 # Rivulet Media Server
 
-Rivulet is an independent, pure-Zig streaming media server and reusable
-library family. Runtime code has no third-party C/C++ dependency and protocol
-cores remain sans-I/O so they can be tested with deterministic bytes, timers
-and events.
+Rivulet is an independent streaming media server and reusable library family
+implemented primarily in Zig. Zig standard-library and Zig-ecosystem solutions
+are preferred; approved cross-platform C libraries are allowed when they
+satisfy the license, linkage, platform and security rules in ADR 0013.
+Protocol cores remain sans-I/O so they can be tested with deterministic bytes,
+timers and events.
 
 - Product name: **Rivulet Media Server**
 - Short name: **Rivulet**
@@ -53,7 +55,7 @@ interoperability are not yet verified.
 
 ## Shared packages
 
-Twelve pure-protocol packages live under `packages/rivulet-*`.
+Twelve protocol packages live under `packages/rivulet-*`.
 They have independent manifests, tests, changelogs, licenses, notices and
 provenance records, and each must pass Linux/macOS tests plus Windows
 cross-compilation. `x86_64-freebsd` remains available as an optional manual
@@ -82,6 +84,7 @@ must represent complete Rivulet Media Server capabilities with a real
 decoupling benefit; external consumers do not define the package catalog and
 no speculative names are pre-approved. See
 [`docs/adr/0012-package-scope-and-capability-boundaries.md`](docs/adr/0012-package-scope-and-capability-boundaries.md)
+and [`docs/adr/0013-external-dependency-and-c-interop-policy.md`](docs/adr/0013-external-dependency-and-c-interop-policy.md)
 and the individual package README files.
 
 ## Workspace layout
@@ -100,7 +103,7 @@ libs/formats/              container and delivery primitives
 libs/crypto-transport/     SRT/WebRTC transport composition
 libs/server/               Control API and network service adapters
 packages/rivulet-*/        independently versioned protocol packages
-policy/                    dependency and package allowlist policy
+policy/                    license, dependency and package allowlist policy
 scripts/                   governance, packaging and loopback interop tools
 tests/                     golden bytes, mutation and integration tests
 ```
@@ -113,7 +116,6 @@ Use Zig 0.17.1. The workspace has no runtime package downloads.
 zig fmt --check apps libs tests scripts packages build.zig
 zig build test
 zig build
-./scripts/check_pure_zig.sh
 zig run scripts/check_repository.zig -- pre-commit
 zig run scripts/check_repository.zig -- typos
 zig run scripts/check_repository.zig -- structure
@@ -123,6 +125,9 @@ zig run scripts/check_packages.zig -- --test
 zig run scripts/check_packages.zig -- --build
 zig run scripts/check_packages.zig -- --cross
 ```
+
+The legacy `./scripts/check_pure_zig.sh` entry point is retained as a
+compatibility wrapper for `scripts/check_repository.zig -- deny`.
 
 ## Documentation
 
@@ -140,4 +145,5 @@ zig run scripts/check_packages.zig -- --cross
 
 Original Rivulet code and documentation are dual-licensed under Apache-2.0 OR
 MIT; see `LICENSE-APACHE`, `LICENSE-MIT` and `NOTICE`. No third-party runtime
-dependency is currently adopted.
+dependency is currently adopted; approved dependencies must be listed in
+`policy/deny.toml` and `THIRD_PARTY_NOTICES.md`.

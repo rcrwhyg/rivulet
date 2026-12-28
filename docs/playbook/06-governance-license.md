@@ -24,6 +24,8 @@ Apache-2.0 OR MIT
 3. 对公开标准或独立实现做黑盒行为对比。
 4. 在开发与测试中使用外部工具做互操作，但不把它们加入运行时依赖。
 5. 在保留许可与归属的前提下参考兼容许可的公开接口和测试向量。
+6. 按 ADR 0013 批准的外部依赖，保留许可证、NOTICE、来源 URL、固定哈希和
+   平台验证记录。
 
 禁止：
 
@@ -37,24 +39,34 @@ Apache-2.0 OR MIT
 
 新增依赖必须同时满足：
 
-1. 许可兼容 Apache-2.0 OR MIT；
-2. 纯 Zig，不携带 C/C++/汇编实现；
-3. 固定到经批准的 URL 和完整包哈希；
-4. 通过格式、测试、构建、跨平台交叉构建和安全审查；
-5. 有 Rivulet 自己的替换接口，不把产品 API 绑定到第三方对象模型；
-6. 记录在 `THIRD_PARTY_NOTICES.md` 和 `policy/deny.toml`；
-7. 在发布包中禁止 `.path`、Git 和 submodule 依赖。
+1. 优先复用 Rivulet 现有代码、Zig 标准库和 Zig 生态；不为了纯 Zig
+   重复实现成熟、复杂且跨平台的 C 能力。
+2. 固定到经批准的 URL 和完整包/内容哈希；
+3. 共享包依赖必须在 Linux、macOS、Windows 上可构建；FreeBSD 作为可选
+   手工验证目标；
+4. 静态链接优先，动态链接必须记录 `linkage_exception`；
+5. 通过格式、测试、构建、跨平台交叉构建和安全审查；
+6. 有 Rivulet 自己的替换接口，不把产品 API 绑定到第三方对象模型；
+7. 许可证必须由 `deny` 检查器验证：SPDX 表达式符合允许/审查/拒绝列表，
+   许可证文本存放于 `licenses/third-party/`，SHA-256 与
+   `policy/deny.toml` 一致；
+8. 记录在 `THIRD_PARTY_NOTICES.md` 和 `policy/deny.toml`，并在使用它的
+   包 `NOTICE`、`PROVENANCE.md` 中记录；
+9. 在发布包中禁止 `.path`、Git 和 submodule 依赖。
 
-`std.crypto` 是唯一获批准的基础密码学原语提供者，详见 ADR 0008。未经单独
-批准，不引入第三方密码学或 TLS 运行时库。TLS server 传输栈的选择仍为
-显式 deferred 决策。
+`std.crypto` 是首选基础密码学提供者；若 Zig 标准库和 Zig 生态不满足需求，
+经安全审查的跨平台 C 库可以作为补充。密码学/TLS 依赖必须标记为
+`category = "crypto_tls"` 并提供 `security_review_ref`；必须重跑协议向量、
+负面认证、篡改和重放测试。TLS server 传输栈的选择仍为显式 deferred 决策，
+详见 ADR 0008 和 ADR 0013。
 
 ## 4. 包命名与边界
 
 - 公开包位于 `packages/rivulet-<name>/`。
 - Zig 包符号为 `.rivulet_<name>`，模块名为 `rivulet_<name>`。
 - 公共包名不使用内部层级词，例如 `wire`、`codec` 或 `core`。
-- 纯协议包只依赖 Zig 标准库和经批准的纯协议包。
+- 协议包可依赖 Zig 标准库、其他经批准的 Rivulet 协议包，以及满足 ADR 0013
+  和 `policy/deny.toml` 的外部依赖。
 - 产品运行时、Control API、配置、Registry、事件、指标和媒体流水线不强行
   进入共享协议包。
 
