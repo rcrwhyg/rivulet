@@ -20,10 +20,12 @@ release incidents difficult to audit.
    never use `pull_request_target`. Only protected release jobs receive the
    minimum required `contents: write`, and only inside the protected
    `package-release` GitHub Environment.
-3. `main` is protected against force pushes and deletion and requires review
-   and passing CI checks. Tag creation and updates are governed by a Tag
-   Ruleset restricted to designated maintainers, with signed annotated tags
-   recommended and enforced where available.
+3. `main` is protected against force pushes and deletion and requires pull
+   requests, passing CI checks and signed commits. The repository owner
+   retains final merge authority and pull-request bypass permission; blocking
+   approval counts are not enforced on a single-owner repository. Tag creation
+   and updates are governed by a Tag Ruleset restricted to the repository
+   owner, with signed annotated tags enforced.
 4. GitHub Actions are restricted to approved actions and GitHub-owned
    actions; default token permissions are read-only. Dependabot monitors
    GitHub Actions updates.
@@ -63,10 +65,13 @@ release incidents difficult to audit.
    workflow verifies tag/manifest/CHANGELOG agreement, zero major version,
    protected-main ancestry, passed CI, dependency and license policy, and
    package content before creating a draft release.
-8. Draft creation and final publication are separated by protected environment
-   approval. Release assets are never overwritten. Automation publishes
-   `SHA256SUMS`, the Zig package hash and `release-manifest.json`, and runs a
-   clean-consumer URL-plus-hash smoke test before publication.
+8. Draft creation and final publication are separated by approval in the
+   protected `package-release` environment. The repository owner is the
+   primary release reviewer and may approve their own deployment; additional
+   reviewers may be delegated while the owner retains final release authority.
+   Release assets are never overwritten. Automation publishes `SHA256SUMS`,
+   the Zig package hash and `release-manifest.json`, and runs a clean-consumer
+   URL-plus-hash smoke test before publication.
 9. Repository settings that cannot be enforced solely by repository files are
    documented in `docs/governance/github-repository-rules.md`.
 

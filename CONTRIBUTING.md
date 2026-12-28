@@ -46,6 +46,35 @@ pre-commit run --all-files
 The local hooks invoke repository-owned Zig checks and never download remote
 pre-commit hook repositories.
 
+## Pull request workflow
+
+1. Create a focused topic branch from `main`.
+2. Sign commits with an SSH key registered on GitHub as a signing key.
+3. Run the local checks above and open a pull request against `main`.
+4. Wait for the four required CI checks: `linux-core`,
+   `package-test-linux`, `package-cross-windows`, and `macos`.
+5. The repository owner reviews external contributions and retains final
+   merge authority. The owner merges with squash or rebase; merge commits are
+   disabled for `main`.
+
+Maintainers updating an approved third-party action such as
+`mlugg/setup-zig` must update the repository selected-actions allowlist to the
+new full commit SHA before merging the workflow update.
+
+## Commit and tag signing
+
+Commits and release tags must be signed with an SSH key registered on GitHub.
+Configure signing for a local clone:
+
+```bash
+git config --local gpg.format ssh
+git config --local user.signingkey ~/.ssh/<your-signing-key>.pub
+git config --local commit.gpgsign true
+git config --local tag.gpgsign true
+```
+
+Never commit a private signing key. Add only the public key to GitHub.
+
 ## Package contributions
 
 - Public packages use `packages/rivulet-<name>/`, with Zig symbol
@@ -78,7 +107,8 @@ pre-commit hook repositories.
 - The release workflow is triggered only by `rivulet-<name>-v<version>` tags.
   `workflow_dispatch` is dry-run only.
 - Draft creation and final publication require protected environment approval
-  through `package-release`.
+  through `package-release`. The repository owner may approve their own
+  deployment and retains final release authority.
 
 ## Commit discipline
 
