@@ -196,6 +196,22 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    const app_test_module = b.createModule(.{
+        .root_source_file = b.path("apps/rivulet/src/tests.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "rivulet-core", .module = core },
+            .{ .name = "rivulet-net", .module = net },
+            .{ .name = "rivulet-media", .module = media },
+            .{ .name = "rivulet-protocols", .module = protocols },
+            .{ .name = "rivulet-crypto-transport", .module = crypto_transport },
+            .{ .name = "rivulet-config", .module = config },
+            .{ .name = "rivulet-server", .module = server },
+            .{ .name = "rivulet-observability", .module = observability },
+        },
+    });
+
     const exe = b.addExecutable(.{
         .name = "rivulet",
         .root_module = app_module,
@@ -263,7 +279,7 @@ pub fn build(b: *std.Build) void {
         observability,
         server,
         golden_tests,
-        app_module,
+        app_test_module,
     };
 
     const test_step = b.step("test", "Run all Rivulet tests");
