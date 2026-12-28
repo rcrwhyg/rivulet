@@ -2,6 +2,8 @@ const rtp = @import("rivulet_rtp");
 
 pub const RtpError = rtp.RtpError;
 pub const Error = rtp.Error;
+pub const analysis = rtp.analysis;
+pub const rtx_cache = rtp.rtx_cache;
 pub const Span = rtp.Span;
 pub const Extension = rtp.Extension;
 pub const ValidationMode = rtp.ValidationMode;

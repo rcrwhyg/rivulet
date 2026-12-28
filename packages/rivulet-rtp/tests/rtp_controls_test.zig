@@ -1,6 +1,12 @@
 const std = @import("std");
 const rtp = @import("rivulet_rtp");
 
+const ZeroRandom = struct {
+    fn fill(_: *ZeroRandom, buf: []u8) void {
+        @memset(buf, 0);
+    }
+};
+
 test "rivulet_rtp exposes stateful transport controllers" {
     var bandwidth = try rtp.bandwidth.Controller.init(.{
         .minimum_bitrate = 100_000,
@@ -18,6 +24,21 @@ test "rivulet_rtp exposes stateful transport controllers" {
     scheduler.start(1_000);
     try std.testing.expectEqual(@as(?u64, 1_100), scheduler.nextSenderDeadline());
     try std.testing.expect(scheduler.poll(1_100).sender_report);
+
+    var zero_random: ZeroRandom = .{};
+    const random = std.Random.init(&zero_random, ZeroRandom.fill);
+    var rfc_scheduler = try rtp.rtcp_schedule.Rfc3550Scheduler.init(.{
+        .members = 1,
+        .senders = 0,
+        .rtcp_bandwidth_octets_per_second = 1_000,
+        .average_rtcp_size_octets = 1_000,
+        .feedback_interval_us = 10_000_000,
+    });
+    try rfc_scheduler.start(0, random);
+    const report_deadline = rfc_scheduler.nextReportDeadline().?;
+    const report_due = try rfc_scheduler.poll(report_deadline, 0, random);
+    try std.testing.expect(report_due.receiver_report);
+    try std.testing.expect(!report_due.sender_report);
 
     var keyframe = try rtp.keyframe.Requester.init(.{
         .minimum_interval_us = 100,

@@ -7,6 +7,8 @@ const span_mod = @import("span.zig");
 pub const header_extensions = @import("header_extensions.zig");
 pub const extension_map = @import("extension_map.zig");
 pub const rtx = @import("rtx.zig");
+pub const rtx_cache = @import("rtx_cache.zig");
+pub const analysis = @import("analysis.zig");
 pub const rtcp = @import("rtcp.zig");
 pub const bandwidth = @import("rtcp_bandwidth.zig");
 pub const rtcp_schedule = @import("rtcp_schedule.zig");
@@ -18,6 +20,8 @@ comptime {
     _ = header_extensions;
     _ = extension_map;
     _ = rtx;
+    _ = rtx_cache;
+    _ = analysis;
     _ = rtcp;
     _ = bandwidth;
     _ = rtcp_schedule;

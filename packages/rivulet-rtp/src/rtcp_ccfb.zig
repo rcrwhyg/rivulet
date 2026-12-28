@@ -326,7 +326,7 @@ pub fn reportTimestampFromNtp(ntp: schedule.NtpTimestamp) u32 {
 
 pub fn reportTimestampFromUnixNanoseconds(unix_ns: u64) u32 {
     return reportTimestampFromNtp(
-        schedule.NtpTimestamp.fromUnixNanoseconds(unix_ns),
+        schedule.NtpTimestamp.fromUnixNanoseconds(unix_ns).timestamp,
     );
 }
 

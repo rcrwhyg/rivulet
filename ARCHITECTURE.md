@@ -29,10 +29,12 @@ packages/rivulet-rtp
   complete std-only RTP/RTCP media transport package: canonical RFC 3550 RTP
   header/CSRC/extension/padding and RTCP compound SR/RR/SDES/BYE/APP codecs,
   RFC 4585/5104 feedback, draft TWCC FMT=15 and RFC 8888 CCFB, RFC 8285
-  header extensions/maps, RFC 4588 RTX helpers, and stateful RTCP scheduling,
-  bandwidth, keyframe-request and RTX-suppression controllers; consumed via a
-  local `.path` dependency and re-exported internally through compatibility
-  facades
+  header extensions/maps, RFC 4588 RTX helpers and bounded RTX cache,
+  allocation-free RTP/RTCP session analysis with RFC 3550 A.1 admission,
+  detailed events and snapshots, randomized RFC 3550 report scheduling, and
+  stateful bandwidth, keyframe-request and RTX-suppression controllers;
+  consumed via a local `.path` dependency and re-exported internally through
+  compatibility facades
 
 packages/rivulet-rtp-h264
   RFC 6184 structural H264 RTP Single NAL Unit, STAP-A and FU-A
