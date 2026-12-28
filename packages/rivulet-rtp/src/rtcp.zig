@@ -3,13 +3,17 @@
 //! owning sockets, timers or SRTP/SRTCP protection.
 
 const std = @import("std");
+const span_mod = @import("span.zig");
 
 pub const feedback = @import("rtcp_feedback.zig");
 pub const twcc = @import("rtcp_twcc.zig");
+pub const ccfb = @import("rtcp_ccfb.zig");
+pub const Span = span_mod.Span;
 
 comptime {
     _ = feedback;
     _ = twcc;
+    _ = ccfb;
 }
 
 pub const RtcpError = error{
@@ -88,21 +92,51 @@ pub const Application = struct {
     payload: []const u8,
 };
 
+pub const UnknownPacket = struct {
+    packet_type: u8,
+    raw: []const u8,
+};
+
 pub const Packet = union(enum) {
     sender_report: SenderReport,
     receiver_report: ReceiverReport,
     source_description: SourceDescription,
     bye: Bye,
     application: Application,
+    unknown: UnknownPacket,
+};
+
+pub const Framing = enum {
+    /// Parse one or more structurally valid RTCP packets without extra framing
+    /// assumptions.
+    any,
+    /// Require an initial SR or RR and an SDES packet containing CNAME.
+    rfc3550_compound,
+    /// Accept reduced-size RTCP. The caller must ensure AVPF/SAVPF Early or
+    /// Immediate Feedback mode and a prior compound RTCP transmission.
+    rfc5506_reduced_size,
+};
+
+pub const ParseOptions = struct {
+    framing: Framing = .any,
 };
 
 pub const Compound = struct {
     packets: []Packet,
+    spans: []Span,
+    raw: []const u8,
 
     pub fn deinit(self: *Compound, allocator: std.mem.Allocator) void {
         for (self.packets) |packet| freePacket(allocator, packet);
         allocator.free(self.packets);
+        allocator.free(self.spans);
         self.* = undefined;
+    }
+
+    pub fn packetBytes(self: *const Compound, index: usize) ?[]const u8 {
+        if (index >= self.spans.len) return null;
+        const span = self.spans[index];
+        return self.raw[span.start..span.end];
     }
 };
 
@@ -112,6 +146,7 @@ pub const Outbound = union(enum) {
     source_description: SourceDescription,
     bye: Bye,
     application: Application,
+    raw: []const u8,
 };
 
 fn freePacket(allocator: std.mem.Allocator, packet: Packet) void {
@@ -124,6 +159,7 @@ fn freePacket(allocator: std.mem.Allocator, packet: Packet) void {
         },
         .bye => |bye| allocator.free(bye.sources),
         .application => {},
+        .unknown => {},
     }
 }
 
@@ -131,10 +167,20 @@ pub fn parseCompound(
     allocator: std.mem.Allocator,
     input: []const u8,
 ) (RtcpError || std.mem.Allocator.Error)!Compound {
+    return parseCompoundWithOptions(allocator, input, .{});
+}
+
+pub fn parseCompoundWithOptions(
+    allocator: std.mem.Allocator,
+    input: []const u8,
+    options: ParseOptions,
+) (RtcpError || std.mem.Allocator.Error)!Compound {
     var packets: std.ArrayListUnmanaged(Packet) = .empty;
+    var spans: std.ArrayListUnmanaged(Span) = .empty;
     errdefer {
         for (packets.items) |packet| freePacket(allocator, packet);
         packets.deinit(allocator);
+        spans.deinit(allocator);
     }
     var cursor: usize = 0;
     while (cursor < input.len) {
@@ -143,46 +189,93 @@ pub fn parseCompound(
         if ((first >> 6) != 2) return error.UnsupportedVersion;
         const count: usize = first & 0x1f;
         const raw_type = input[cursor + 1];
-        const kind = PacketType.fromRaw(raw_type) orelse
-            return error.UnsupportedPacketType;
         const words: usize = (@as(usize, input[cursor + 2]) << 8) |
             input[cursor + 3];
         const total_len = (words + 1) * 4;
+        if (input.len - cursor < total_len) return error.Truncated;
         const body_start = cursor + 4;
-        if (input.len < body_start + total_len - 4) return error.Truncated;
         const body = input[body_start..][0 .. total_len - 4];
+        const packet_bytes = input[cursor..][0..total_len];
 
-        const packet: Packet = switch (kind) {
-            .sender_report => .{
-                .sender_report = try parseSenderReport(
-                    allocator,
-                    body,
-                    count,
-                ),
-            },
-            .receiver_report => .{
-                .receiver_report = try parseReceiverReport(
-                    allocator,
-                    body,
-                    count,
-                ),
-            },
-            .source_description => .{
-                .source_description = try parseSourceDescription(
-                    allocator,
-                    input[cursor..][0..total_len],
-                ),
-            },
+        const packet: Packet = if (PacketType.fromRaw(raw_type)) |kind| switch (kind) {
+            .sender_report => .{ .sender_report = try parseSenderReport(
+                allocator,
+                body,
+                count,
+            ) },
+            .receiver_report => .{ .receiver_report = try parseReceiverReport(
+                allocator,
+                body,
+                count,
+            ) },
+            .source_description => .{ .source_description = try parseSourceDescription(
+                allocator,
+                packet_bytes,
+            ) },
             .bye => .{ .bye = try parseBye(allocator, body, count) },
             .application => .{ .application = try parseApplication(body) },
-        };
+        } else .{ .unknown = .{
+            .packet_type = raw_type,
+            .raw = packet_bytes,
+        } };
         errdefer freePacket(allocator, packet);
+        try spans.append(allocator, .{
+            .start = cursor,
+            .end = cursor + total_len,
+        });
         try packets.append(allocator, packet);
         cursor += total_len;
     }
     if (packets.items.len == 0) return error.ProtocolViolation;
-    const owned = try packets.toOwnedSlice(allocator);
-    return .{ .packets = owned };
+    try validateFraming(options.framing, packets.items);
+    const owned_spans = try spans.toOwnedSlice(allocator);
+    errdefer allocator.free(owned_spans);
+    const owned_packets = try packets.toOwnedSlice(allocator);
+    return .{
+        .packets = owned_packets,
+        .spans = owned_spans,
+        .raw = input,
+    };
+}
+
+fn validateFraming(
+    framing: Framing,
+    packets: []const Packet,
+) RtcpError!void {
+    switch (framing) {
+        .any, .rfc5506_reduced_size => {},
+        .rfc3550_compound => {
+            if (packets.len < 2) return error.ProtocolViolation;
+            switch (packets[0]) {
+                .sender_report, .receiver_report => {},
+                else => return error.ProtocolViolation,
+            }
+            var has_cname = false;
+            for (packets) |packet| {
+                switch (packet) {
+                    .source_description => |description| {
+                        if (sourceDescriptionHasCname(description)) {
+                            has_cname = true;
+                        }
+                    },
+                    else => {},
+                }
+                if (has_cname) break;
+            }
+            if (!has_cname) return error.ProtocolViolation;
+        },
+    }
+}
+
+fn sourceDescriptionHasCname(
+    description: SourceDescription,
+) bool {
+    for (description.chunks) |chunk| {
+        for (chunk.items) |item| {
+            if (item.type == 1) return true;
+        }
+    }
+    return false;
 }
 
 fn parseReports(
@@ -456,9 +549,23 @@ pub fn encodeCompound(
                 try writer.writeAll(&application.name);
                 try writer.writeAll(application.payload);
             },
+            .raw => |raw| {
+                try validateRawPacket(raw);
+                try writer.writeAll(raw);
+            },
         }
     }
     return output.toOwnedSlice();
+}
+
+fn validateRawPacket(raw: []const u8) RtcpError!void {
+    if (raw.len < 4) return error.Truncated;
+    if (raw.len % 4 != 0) return error.ProtocolViolation;
+    if ((raw[0] >> 6) != 2) return error.UnsupportedVersion;
+    const words = std.mem.readInt(u16, raw[2..4], .big);
+    const declared_len = (@as(usize, words) + 1) * 4;
+    if (declared_len > raw.len) return error.Truncated;
+    if (declared_len < raw.len) return error.ProtocolViolation;
 }
 
 fn writeHeader(
@@ -569,6 +676,13 @@ test "RTCP RR matches RFC 3550 layout" {
     try std.testing.expectEqual(@as(u32, 0x22222222), rr.reports[0].source_ssrc);
     try std.testing.expectEqual(@as(u32, 65535), rr.reports[0].highest_sequence);
     try std.testing.expectEqual(@as(u32, 30), rr.reports[0].delay_since_sender_report);
+    try std.testing.expectEqualSlices(u8, &expected, compound.raw);
+    try std.testing.expectEqualSlices(
+        u8,
+        &expected,
+        compound.packetBytes(0).?,
+    );
+    try std.testing.expect(compound.packetBytes(1) == null);
 }
 
 test "RTCP SR, SDES, BYE and application round trip" {
@@ -659,11 +773,20 @@ test "RTCP parser rejects malformed packets and cleans partial results" {
         error.UnsupportedVersion,
         parseCompound(std.testing.allocator, &bad_version),
     );
-    const bad_type = [_]u8{ 0x80, 0xc7, 0x00, 0x00 };
-    try std.testing.expectError(
-        error.UnsupportedPacketType,
-        parseCompound(std.testing.allocator, &bad_type),
+    const unknown_type = [_]u8{ 0x80, 0xc7, 0x00, 0x00 };
+    var unknown = try parseCompound(std.testing.allocator, &unknown_type);
+    defer unknown.deinit(std.testing.allocator);
+    try std.testing.expectEqual(@as(u8, 0xc7), unknown.packets[0].unknown.packet_type);
+    try std.testing.expectEqualSlices(
+        u8,
+        &unknown_type,
+        unknown.packets[0].unknown.raw,
     );
+    const reencoded = try encodeCompound(std.testing.allocator, &.{
+        .{ .raw = unknown.packets[0].unknown.raw },
+    });
+    defer std.testing.allocator.free(reencoded);
+    try std.testing.expectEqualSlices(u8, &unknown_type, reencoded);
 
     const valid_compound = try encodeCompound(std.testing.allocator, &.{
         .{ .bye = .{ .sources = &.{1}, .reason = "" } },
@@ -677,6 +800,90 @@ test "RTCP parser rejects malformed packets and cleans partial results" {
     try std.testing.expectError(
         error.Truncated,
         parseCompound(std.testing.allocator, valid_compound[0 .. valid_compound.len - 1]),
+    );
+}
+
+test "RTCP compound framing requires SR or RR and an SDES CNAME" {
+    const report = try encodeCompound(std.testing.allocator, &.{
+        .{ .receiver_report = .{
+            .sender_ssrc = 1,
+            .reports = &.{},
+        } },
+    });
+    defer std.testing.allocator.free(report);
+    try std.testing.expectError(
+        error.ProtocolViolation,
+        parseCompoundWithOptions(std.testing.allocator, report, .{
+            .framing = .rfc3550_compound,
+        }),
+    );
+
+    const without_cname = try encodeCompound(std.testing.allocator, &.{
+        .{ .receiver_report = .{
+            .sender_ssrc = 1,
+            .reports = &.{},
+        } },
+        .{ .source_description = .{
+            .source_ssrc = 1,
+            .chunks = &.{.{
+                .source_ssrc = 1,
+                .items = &.{.{ .type = 2, .text = "name" }},
+            }},
+        } },
+    });
+    defer std.testing.allocator.free(without_cname);
+    try std.testing.expectError(
+        error.ProtocolViolation,
+        parseCompoundWithOptions(std.testing.allocator, without_cname, .{
+            .framing = .rfc3550_compound,
+        }),
+    );
+
+    const compound_wire = try encodeCompound(std.testing.allocator, &.{
+        .{ .receiver_report = .{
+            .sender_ssrc = 1,
+            .reports = &.{},
+        } },
+        .{ .source_description = .{
+            .source_ssrc = 1,
+            .chunks = &.{.{
+                .source_ssrc = 1,
+                .items = &.{.{ .type = 1, .text = "cname" }},
+            }},
+        } },
+    });
+    defer std.testing.allocator.free(compound_wire);
+    var compound = try parseCompoundWithOptions(
+        std.testing.allocator,
+        compound_wire,
+        .{ .framing = .rfc3550_compound },
+    );
+    defer compound.deinit(std.testing.allocator);
+    try std.testing.expectEqual(@as(usize, 2), compound.packets.len);
+    try std.testing.expectEqual(@as(usize, 2), compound.spans.len);
+    try std.testing.expectEqualSlices(
+        u8,
+        compound_wire[0..8],
+        compound.packetBytes(0).?,
+    );
+}
+
+test "RFC 5506 framing accepts a reduced-size feedback packet" {
+    const reduced = try feedback.encodePli(std.testing.allocator, 1, 2);
+    defer std.testing.allocator.free(reduced);
+    var parsed = try parseCompoundWithOptions(
+        std.testing.allocator,
+        reduced,
+        .{ .framing = .rfc5506_reduced_size },
+    );
+    defer parsed.deinit(std.testing.allocator);
+    try std.testing.expectEqual(@as(usize, 1), parsed.packets.len);
+    try std.testing.expectEqual(@as(u8, 206), parsed.packets[0].unknown.packet_type);
+    try std.testing.expectError(
+        error.ProtocolViolation,
+        parseCompoundWithOptions(std.testing.allocator, reduced, .{
+            .framing = .rfc3550_compound,
+        }),
     );
 }
 

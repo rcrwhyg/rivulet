@@ -42,6 +42,7 @@ pub const webrtc_rtp = @import("webrtc_rtp.zig");
 pub const webrtc_srtp = @import("webrtc_srtp.zig");
 pub const webrtc_dtls_srtp = @import("webrtc_dtls_srtp.zig");
 pub const webrtc_rtcp_feedback = rtp_pkg.rtcp.feedback;
+pub const webrtc_rtcp_ccfb = rtp_pkg.rtcp.ccfb;
 pub const webrtc_rtcp_schedule = rtp_pkg.rtcp_schedule;
 pub const webrtc_rtx = rtp_pkg.rtx;
 pub const webrtc_keyframe = rtp_pkg.keyframe;
@@ -95,6 +96,7 @@ comptime {
     _ = webrtc_srtp;
     _ = webrtc_dtls_srtp;
     _ = webrtc_rtcp_feedback;
+    _ = webrtc_rtcp_ccfb;
     _ = webrtc_rtcp_schedule;
     _ = webrtc_rtx;
     _ = webrtc_keyframe;
@@ -135,4 +137,11 @@ test "crypto transport exposes SRT wire core" {
     try std.testing.expect(webrtc_sctp.CommonHeader != void);
     try std.testing.expect(webrtc_sctp_data.SctpDataEndpoint != void);
     try std.testing.expectEqualStrings(net.version, "0.1.0");
+}
+
+test "crypto transport exposes RTP feedback and CCFB facades" {
+    try std.testing.expect(webrtc_rtcp_feedback.Summary != void);
+    try std.testing.expect(webrtc_twcc.Summary != void);
+    try std.testing.expect(webrtc_rtcp_ccfb.Packet != void);
+    try std.testing.expectEqual(@as(u5, 11), webrtc_rtcp_ccfb.fmt);
 }

@@ -95,14 +95,26 @@ pub const rtsp = struct {
     };
     pub const rtp = struct {
         pub const Error = @import("rtsp/rtp.zig").RtpError;
+        pub const Span = @import("rtsp/rtp.zig").Span;
         pub const Packet = @import("rtsp/rtp.zig").Packet;
         pub const Outbound = @import("rtsp/rtp.zig").Outbound;
         pub const Extension = @import("rtsp/rtp.zig").Extension;
+        pub const ValidationMode = @import("rtsp/rtp.zig").ValidationMode;
+        pub const ParseOptions = @import("rtsp/rtp.zig").ParseOptions;
+        pub const PacketOffsets = @import("rtsp/rtp.zig").PacketOffsets;
+        pub const MultiplexedPacketKind =
+            @import("rtsp/rtp.zig").MultiplexedPacketKind;
         pub const parse = @import("rtsp/rtp.zig").parse;
+        pub const parseWithOptions = @import("rtsp/rtp.zig").parseWithOptions;
         pub const encode = @import("rtsp/rtp.zig").encode;
+        pub const classifyMultiplexedPacket =
+            @import("rtsp/rtp.zig").classifyMultiplexedPacket;
+        pub const isRtpPayloadTypeAllowedForRtcpMultiplex =
+            @import("rtsp/rtp.zig").isRtpPayloadTypeAllowedForRtcpMultiplex;
     };
     pub const rtcp = struct {
         pub const Error = @import("rtsp/rtcp.zig").RtcpError;
+        pub const Span = @import("rtsp/rtcp.zig").Span;
         pub const Compound = @import("rtsp/rtcp.zig").Compound;
         pub const Packet = @import("rtsp/rtcp.zig").Packet;
         pub const Outbound = @import("rtsp/rtcp.zig").Outbound;
@@ -110,7 +122,12 @@ pub const rtsp = struct {
         pub const SenderReport = @import("rtsp/rtcp.zig").SenderReport;
         pub const ReceiverReport = @import("rtsp/rtcp.zig").ReceiverReport;
         pub const SourceDescription = @import("rtsp/rtcp.zig").SourceDescription;
+        pub const UnknownPacket = @import("rtsp/rtcp.zig").UnknownPacket;
+        pub const Framing = @import("rtsp/rtcp.zig").Framing;
+        pub const ParseOptions = @import("rtsp/rtcp.zig").ParseOptions;
         pub const parseCompound = @import("rtsp/rtcp.zig").parseCompound;
+        pub const parseCompoundWithOptions =
+            @import("rtsp/rtcp.zig").parseCompoundWithOptions;
         pub const encodeCompound = @import("rtsp/rtcp.zig").encodeCompound;
     };
 };

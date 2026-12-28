@@ -4,6 +4,10 @@
 
 Accepted
 
+Standards note: RFC 8285 obsoletes RFC 5285. The RFC 5285 reference in
+Decision item 4 is retained as historical wording; the current `rivulet-rtp`
+extension baseline is RFC 8285.
+
 ## Context
 
 Rivulet Media Server shares reusable protocol and security capabilities through
