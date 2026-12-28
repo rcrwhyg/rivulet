@@ -4,9 +4,8 @@ const media = @import("rivulet-media");
 const net = @import("rivulet-net");
 const rtmp_pkg = @import("rivulet_rtmp");
 const rtsp_pkg = @import("rivulet_rtsp");
-const rtsp_session_pkg = @import("rivulet_rtsp_session");
 
-pub const version = "0.3.0-phase3";
+pub const version = "0.3.0";
 pub const fuzz = @import("fuzz.zig");
 pub const bridge = @import("bridge.zig");
 pub const conformance = @import("rtsp/conformance.zig");
@@ -67,9 +66,9 @@ pub const rtsp = struct {
     pub const parseResponse = rtsp_pkg.message.parseResponse;
     pub const renderRequest = rtsp_pkg.message.renderRequest;
     pub const renderResponse = rtsp_pkg.message.renderResponse;
-    pub const SessionCore = rtsp_session_pkg.SessionCore;
-    pub const SessionState = rtsp_session_pkg.SessionState;
-    pub const HandleResult = rtsp_session_pkg.HandleResult;
+    pub const SessionCore = rtsp_pkg.session.SessionCore;
+    pub const SessionState = rtsp_pkg.session.SessionState;
+    pub const HandleResult = rtsp_pkg.session.HandleResult;
     pub const SdpError = @import("rtsp/sdp.zig").SdpError;
     pub const MediaKind = @import("rtsp/sdp.zig").MediaKind;
     pub const RtpMap = @import("rtsp/sdp.zig").RtpMap;
@@ -126,10 +125,10 @@ comptime {
     _ = gb28181;
 }
 
-test "protocol module exposes Phase 3 sans-I/O primitives" {
-    try std.testing.expectEqualStrings("0.3.0-phase3", version);
-    try std.testing.expectEqualStrings(media.version, "0.1.0-phase1");
-    try std.testing.expectEqualStrings(net.version, "0.1.0-phase1");
+test "protocol module exposes sans-I/O primitives" {
+    try std.testing.expectEqualStrings("0.3.0", version);
+    try std.testing.expectEqualStrings(media.version, "0.1.0");
+    try std.testing.expectEqualStrings(net.version, "0.1.0");
     try std.testing.expect(rtmp.ServerHandshake != void);
     try std.testing.expect(rtmp.ChunkDecoder != void);
     try std.testing.expect(rtsp.Request != void);

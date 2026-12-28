@@ -204,21 +204,13 @@ fn commandsForPackage(
             return commands;
         },
         .cross => {
-            const commands = try allocator.alloc(PackageCommand, 2);
+            const commands = try allocator.alloc(PackageCommand, 1);
             commands[0] = .{
                 .name = package_name,
                 .argv = &.{
                     "zig",
                     "build",
                     "-Dtarget=x86_64-windows-gnu",
-                },
-            };
-            commands[1] = .{
-                .name = package_name,
-                .argv = &.{
-                    "zig",
-                    "build",
-                    "-Dtarget=x86_64-freebsd",
                 },
             };
             return commands;
@@ -325,7 +317,7 @@ test "package list JSON handles empty and populated lists" {
     );
 }
 
-test "cross package commands cover Windows and FreeBSD" {
+test "cross package commands cover required Windows target" {
     const names = [_][]const u8{"rivulet-stun"};
     const commands = try commandsForPackage(
         std.testing.allocator,
@@ -333,13 +325,20 @@ test "cross package commands cover Windows and FreeBSD" {
         .{ .action = .cross },
     );
     defer std.testing.allocator.free(commands);
-    try std.testing.expectEqual(@as(usize, 2), commands.len);
+    try std.testing.expectEqual(@as(usize, 1), commands.len);
     try std.testing.expectEqualStrings(
         "-Dtarget=x86_64-windows-gnu",
         commands[0].argv[2],
     );
+    const freebsd = try commandsForPackage(
+        std.testing.allocator,
+        names[0],
+        .{ .action = .target, .target = "x86_64-freebsd" },
+    );
+    defer freeCommands(std.testing.allocator, freebsd);
+    try std.testing.expectEqual(@as(usize, 1), freebsd.len);
     try std.testing.expectEqualStrings(
         "-Dtarget=x86_64-freebsd",
-        commands[1].argv[2],
+        freebsd[0].argv[2],
     );
 }

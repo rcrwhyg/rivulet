@@ -323,7 +323,6 @@ fn runStructure(io: Io, allocator: Allocator) !void {
     const required_governance_files = [_][]const u8{
         "README.md",
         "ARCHITECTURE.md",
-        "ROADMAP.md",
         "CONTRIBUTING.md",
         "SECURITY.md",
         "CODEOWNERS",
@@ -337,12 +336,9 @@ fn runStructure(io: Io, allocator: Allocator) !void {
         "docs/adr/0007-version-tag-and-release-governance.md",
         "docs/adr/0008-std-crypto-and-tls-direction.md",
         "docs/adr/0009-github-cicd-repository-rules-and-supply-chain.md",
-        "docs/adr/0010-lifecycle-registry-and-phase-closeout.md",
+        "docs/adr/0011-package-boundary-consolidation.md",
+        "docs/adr/0012-package-scope-and-capability-boundaries.md",
         "docs/governance/github-repository-rules.md",
-        "docs/governance/project-lifecycle.md",
-        "docs/governance/phase-5-closeout.md",
-        "docs/governance/lifecycle.json",
-        "scripts/check_lifecycle.zig",
     };
     for (required_governance_files) |path| {
         try requireNonEmptyFile(allocator, io, path);
@@ -2025,7 +2021,7 @@ test "package naming rejects internal layer words and unapproved names" {
         &forbidden,
     ));
     try std.testing.expect(!containsForbiddenSegment(
-        "rivulet-ice-agent",
+        "rivulet-ice",
         &forbidden,
     ));
 }
@@ -2066,8 +2062,8 @@ test "version guard enforces zero major and publishability" {
 }
 
 test "release tag parsing keeps prerelease suffix with package" {
-    const parsed = parseReleaseTag("rivulet-rtp-analysis-v0.1.0-rc.1").?;
-    try std.testing.expectEqualStrings("rivulet-rtp-analysis", parsed.package);
+    const parsed = parseReleaseTag("rivulet-rtp-h264-v0.1.0-rc.1").?;
+    try std.testing.expectEqualStrings("rivulet-rtp-h264", parsed.package);
     try std.testing.expectEqualStrings("0.1.0-rc.1", parsed.version);
     try std.testing.expect(parseReleaseTag("v0.1.0") == null);
     try std.testing.expect(parseReleaseTag("rivulet-rtp-v") == null);
@@ -2268,13 +2264,13 @@ test "deny rules require approved URL hash and safe package files" {
     ));
 
     const forbidden_tokens = [_][]const u8{ "wire", "codec", "core" };
-    const approved_packages = [_][]const u8{ "rivulet-stun", "rivulet-ice-agent" };
+    const approved_packages = [_][]const u8{ "rivulet-stun", "rivulet-ice" };
     const naming_policy: Policy = .{
         .forbidden_package_tokens = &forbidden_tokens,
         .approved_packages = &approved_packages,
     };
     try validatePackageName(&naming_policy, "rivulet-stun");
-    try validatePackageName(&naming_policy, "rivulet-ice-agent");
+    try validatePackageName(&naming_policy, "rivulet-ice");
     try std.testing.expectError(
         error.ForbiddenPackageName,
         validatePackageName(&naming_policy, "rivulet-stun-wire"),

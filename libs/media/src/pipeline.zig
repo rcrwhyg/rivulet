@@ -43,7 +43,7 @@ pub const StreamState = enum(u8) {
 };
 
 /// A borrowed stream key. Ownership strings normally live in the stream
-/// registry (Phase 2); this representation is stable and allocation-free.
+/// registry; this representation is stable and allocation-free.
 pub const StreamKey = struct {
     tenant: []const u8,
     namespace: []const u8,

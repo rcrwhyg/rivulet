@@ -31,15 +31,11 @@ Rivulet currently provides:
   bounded SIP UDP/TCP, GB28181 signaling and ONVIF HTTP/SOAP plus
   WS-Discovery.
 
-Phase 5 verification is recorded in
-[`docs/governance/phase-5-closeout.md`](docs/governance/phase-5-closeout.md).
-Bounded automated Phase 6 subsets are recorded in
-[`docs/governance/phase-6-sip-milestone.md`](docs/governance/phase-6-sip-milestone.md),
-[`docs/governance/phase-6-gb28181-signaling.md`](docs/governance/phase-6-gb28181-signaling.md),
-[`docs/governance/phase-6-gb28181-media.md`](docs/governance/phase-6-gb28181-media.md)
-and [`docs/governance/phase-6-onvif.md`](docs/governance/phase-6-onvif.md).
-Physical GB28181 device certification and external ONVIF device/VMS
-certification remain separate blocked gates.
+Current automated verification covers protocol vectors, malformed-input
+coverage, loopback interoperability for SRT, WebRTC, TURN, SIP, GB28181 and
+ONVIF, and Linux/macOS plus Windows cross-build checks for the active shared
+packages. Physical GB28181 device certification and external ONVIF device/VMS
+interoperability are not yet verified.
 
 ## Current boundaries
 
@@ -57,44 +53,43 @@ certification remain separate blocked gates.
 
 ## Shared packages
 
-Seventeen approved pure-protocol packages live under `packages/rivulet-*`.
+Twelve pure-protocol packages live under `packages/rivulet-*`.
 They have independent manifests, tests, changelogs, licenses, notices and
-provenance records, and each must pass Linux/macOS tests plus Windows and
-FreeBSD cross-compilation.
+provenance records, and each must pass Linux/macOS tests plus Windows
+cross-compilation. `x86_64-freebsd` remains available as an optional manual
+portability target through
+`zig run scripts/check_packages.zig -- --target x86_64-freebsd`.
 
 | Package | Scope |
 | --- | --- |
-| `rivulet-rtp` | RFC 3550 RTP packet, CSRC, extension and padding codec |
-| `rivulet-rtcp` | RFC 3550 RTCP compound SR/RR/SDES/BYE/APP codec |
-| `rivulet-rtp-analysis` | RTCP feedback, RTP extensions, TWCC, RTX and scheduling helpers |
+| `rivulet-rtp` | Complete RTP/RTCP transport: RFC 3550 RTP and RTCP, feedback, TWCC, RFC 5285 extensions/maps, RFC 4588 RTX and stateful controllers |
 | `rivulet-rtp-h264` | RFC 6184 H.264 RTP payload and Annex B access-unit structure |
 | `rivulet-sdp` | Structured SDP types and constrained WebRTC/RTSP codecs |
 | `rivulet-stun` | RFC 5389/8489 STUN wire codec |
 | `rivulet-ice` | Bounded server-side ICE-lite binding and nomination state |
-| `rivulet-turn` | TURN wire helpers and sans-I/O client control state |
-| `rivulet-turn-server` | TURN UDP/TCP allocation and relay policy core |
+| `rivulet-turn` | TURN attributes, framing, client control and server allocation policy |
 | `rivulet-srtp` | RFC 7714 AES-GCM SRTP/SRTCP transforms |
-| `rivulet-dtls-srtp` | DTLS-SRTP profile binding and key derivation |
-| `rivulet-dtls` | DTLS 1.2 record, handshake, crypto and X.509 core |
+| `rivulet-dtls` | DTLS 1.2 core and DTLS-SRTP keying contract |
 | `rivulet-rtmp` | RTMP handshake, chunk, AMF0 and command core |
-| `rivulet-rtsp` | RTSP messages, transport negotiation and interleaved framing |
-| `rivulet-rtsp-session` | Sans-I/O RTSP session state |
-| `rivulet-srt` | SRT wire, handshake, AES-CTR, flow, TSBPD and congestion core |
+| `rivulet-rtsp` | RTSP messages, transport, interleaved framing and session state |
+| `rivulet-srt` | SRT framing, handshake, AES-CTR, flow, TSBPD and congestion core |
 | `rivulet-sip` | RFC 3261 SIP messages, Digest authentication and transactions |
 
 All packages remain at `0.0.0-dev`. Development manifests may use canonical
 workspace sibling paths; release audits reject path, Git and submodule
-dependencies and require approved URL plus fixed hash entries. Five approved
-names are intentionally not created until a concrete consumer boundary
-justifies them; see
-[`docs/governance/package-extraction-status.md`](docs/governance/package-extraction-status.md).
+dependencies and require approved URL plus fixed hash entries. Public packages
+must represent complete Rivulet Media Server capabilities with a real
+decoupling benefit; external consumers do not define the package catalog and
+no speculative names are pre-approved. See
+[`docs/adr/0012-package-scope-and-capability-boundaries.md`](docs/adr/0012-package-scope-and-capability-boundaries.md)
+and the individual package README files.
 
 ## Workspace layout
 
 ```text
 apps/rivulet/              native CLI and service composition
 apps/rivulet-tools/        development-only format/media validators
-docs/                      architecture, decisions, governance and roadmap
+docs/                      architecture, decisions and governance
 libs/core/                 IDs, version, errors and primitive model types
 libs/net/                  transport and event-scheduling abstractions
 libs/media/                frames, tracks, streams, ring buffers and pipelines
@@ -123,7 +118,6 @@ zig run scripts/check_repository.zig -- pre-commit
 zig run scripts/check_repository.zig -- typos
 zig run scripts/check_repository.zig -- structure
 zig run scripts/check_repository.zig -- deny
-zig run scripts/check_lifecycle.zig
 zig run scripts/check_packages.zig -- --fmt
 zig run scripts/check_packages.zig -- --test
 zig run scripts/check_packages.zig -- --build
@@ -133,17 +127,12 @@ zig run scripts/check_packages.zig -- --cross
 ## Documentation
 
 - [`ARCHITECTURE.md`](ARCHITECTURE.md): system boundaries and component map
-- [`ROADMAP.md`](ROADMAP.md): phased engineering roadmap and current gates
 - [`docs/playbook/00-overview.md`](docs/playbook/00-overview.md): engineering
   overview and design principles
 - [`docs/adr/0001-project-name-and-license.md`](docs/adr/0001-project-name-and-license.md):
   architecture decision records
-- [`docs/governance/project-lifecycle.md`](docs/governance/project-lifecycle.md):
-  lifecycle registry guide and deferred gates
 - [`docs/governance/github-repository-rules.md`](docs/governance/github-repository-rules.md):
   repository rules, protected release environment and supply-chain settings
-- [`docs/governance/package-consumer-readiness.md`](docs/governance/package-consumer-readiness.md):
-  Batch A shared-package readiness matrix
 - [`SECURITY.md`](SECURITY.md): security reporting and cryptographic policy
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): contribution and dependency rules
 

@@ -6,9 +6,10 @@ const ecdhe = @import("webrtc_dtls_ecdhe.zig");
 const key_schedule = @import("webrtc_dtls_key_schedule.zig");
 const cipher = @import("webrtc_dtls_cipher.zig");
 const exporter = @import("webrtc_dtls_exporter.zig");
-const dtls_srtp = @import("rivulet_dtls_srtp");
+const dtls_srtp = @import("dtls_srtp.zig");
 const x509 = @import("webrtc_dtls_x509.zig");
-const sdp = @import("rivulet_sdp");
+const fingerprint_mod = @import("fingerprint.zig");
+const Fingerprint = fingerprint_mod.Fingerprint;
 
 /// Bounded, sans-I/O DTLS 1.2 handshake state machine for the WebRTC
 /// P-256 ECDSA/SHA-256 + AEAD cipher-suite profile.
@@ -88,7 +89,7 @@ pub const Config = struct {
     local_certificate_der: []const u8,
     /// Raw P-256 scalar matching `local_certificate_der`.
     local_private_key: [32]u8,
-    expected_peer_fingerprint: sdp.Fingerprint,
+    expected_peer_fingerprint: Fingerprint,
     /// Server role only: request and verify the peer's certificate.
     require_client_certificate: bool = true,
     require_extended_master_secret: bool = true,
@@ -154,7 +155,7 @@ pub const DtlsHandshake = struct {
     require_client_certificate: bool,
     require_extended_master_secret: bool,
     now_unix_seconds: ?i64,
-    expected_peer_fingerprint: sdp.Fingerprint,
+    expected_peer_fingerprint: Fingerprint,
 
     client_random: [handshake.random_length]u8,
     server_random: [handshake.random_length]u8,
@@ -196,7 +197,7 @@ pub const DtlsHandshake = struct {
     server_got_certificate_verify: bool = false,
     has_peer_certificate: bool = false,
     peer_public_key: [x509.public_key_length]u8 = @splat(0),
-    peer_fingerprint: ?sdp.Fingerprint = null,
+    peer_fingerprint: ?Fingerprint = null,
     has_pre_master_secret: bool = false,
     pre_master_secret: [ecdhe.p256_shared_secret_length]u8 = @splat(0),
     has_master_secret: bool = false,
@@ -385,7 +386,7 @@ pub const DtlsHandshake = struct {
         return self.extended_master_secret;
     }
 
-    pub fn verifiedPeerFingerprint(self: *const DtlsHandshake) ?sdp.Fingerprint {
+    pub fn verifiedPeerFingerprint(self: *const DtlsHandshake) ?Fingerprint {
         return self.peer_fingerprint;
     }
 
@@ -2033,7 +2034,7 @@ fn decodeTestFixed(comptime length: usize, hex: []const u8) ![length]u8 {
     return buffer;
 }
 
-fn testFingerprint(hex: []const u8) !sdp.Fingerprint {
+fn testFingerprint(hex: []const u8) !Fingerprint {
     return .{ .bytes = try decodeTestFixed(32, hex) };
 }
 

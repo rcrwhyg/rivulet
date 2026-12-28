@@ -4,6 +4,8 @@
 //! and the handshake state machine.
 
 pub const record = @import("webrtc_dtls.zig");
+pub const fingerprint = @import("fingerprint.zig");
+pub const Fingerprint = fingerprint.Fingerprint;
 pub const handshake = @import("webrtc_dtls_handshake.zig");
 pub const hello = @import("webrtc_dtls_hello.zig");
 pub const ecdhe = @import("webrtc_dtls_ecdhe.zig");
@@ -12,9 +14,11 @@ pub const cipher = @import("webrtc_dtls_cipher.zig");
 pub const exporter = @import("webrtc_dtls_exporter.zig");
 pub const x509 = @import("webrtc_dtls_x509.zig");
 pub const handshake_state = @import("webrtc_dtls_handshake_state.zig");
+pub const dtls_srtp = @import("dtls_srtp.zig");
 
 comptime {
     _ = record;
+    _ = fingerprint;
     _ = handshake;
     _ = hello;
     _ = ecdhe;
@@ -23,4 +27,5 @@ comptime {
     _ = exporter;
     _ = x509;
     _ = handshake_state;
+    _ = dtls_srtp;
 }

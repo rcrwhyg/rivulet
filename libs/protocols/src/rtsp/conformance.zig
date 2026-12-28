@@ -4,7 +4,7 @@ const message = rtsp.message;
 const sdp = @import("sdp.zig");
 const transport = rtsp.transport;
 const interleaved = rtsp.interleaved;
-const session_mod = @import("rivulet_rtsp_session");
+const session_mod = rtsp.session;
 
 pub const ConformanceError = message.RtspError || sdp.SdpError || std.mem.Allocator.Error || error{ WriteFailed, UnexpectedState, UnexpectedStatus, TestExpectedEqual };
 
@@ -84,7 +84,7 @@ pub fn invalidOrderConformance(allocator: std.mem.Allocator) ConformanceError!vo
     if (result.status != 455) return error.UnexpectedStatus;
 }
 
-test "RTSP UDP and TCP wire sequences conform to the Phase 3 state machine" {
+test "RTSP UDP and TCP wire sequences conform to the RTSP state machine" {
     const allocator = std.testing.allocator;
     try udpPlaybackConformance(allocator);
     try tcpInterleavedConformance(allocator);

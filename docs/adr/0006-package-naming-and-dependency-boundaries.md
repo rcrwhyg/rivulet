@@ -12,9 +12,9 @@ capability, not internal implementation layers. Names such as `-wire`,
 should instead be enforced by package boundaries, dependency rules and
 structure audits.
 
-Batch 0 establishes the naming registry and dependency contract without
-creating empty packages or splitting any RTP, STUN, SDP or other protocol
-implementation.
+The naming registry and dependency contract establish public boundaries
+without creating empty packages or splitting any RTP, STUN, SDP or other
+protocol implementation.
 
 ## Decision
 
@@ -45,6 +45,14 @@ implementation.
    - `rivulet-srtp`
    - `rivulet-dtls-srtp`
    - `rivulet-sip`
+
+   Amended by ADR 0011: `rivulet-dtls-srtp` and `rivulet-rtsp-session` are
+   retired as public package names and consolidated into `rivulet-dtls` and
+   `rivulet-rtsp` respectively.
+
+   Further amended by ADR 0012: the active public package set is reduced to
+   12 packages and speculative uncreated names are removed from the active
+   registry.
 4. The `-wire` suffix is cancelled. Public package names must not use `wire`,
    `codec`, `core`, or similar internal layer words as a hyphen-delimited name
    component.
@@ -65,9 +73,8 @@ implementation.
 9. Adding a public package name requires updating this ADR, the package
    registry in `policy/deny.toml`, and the structure/dependency audit in the
    same review.
-10. Batch 0 does not create all approved packages and does not create empty
-    package directories. A package is created only when its implementation and
-    boundary are ready for extraction.
+10. Speculative or empty package directories are not created. A package is
+    created only when its implementation and boundary are ready for extraction.
 
 ## Consequences
 

@@ -1,8 +1,9 @@
 const std = @import("std");
-const dtls_srtp = @import("rivulet_dtls_srtp");
+const dtls_srtp = @import("dtls_srtp.zig");
 const handshake = @import("webrtc_dtls_handshake.zig");
 const key_schedule = @import("webrtc_dtls_key_schedule.zig");
-const sdp = @import("rivulet_sdp");
+const fingerprint_mod = @import("fingerprint.zig");
+const Fingerprint = fingerprint_mod.Fingerprint;
 
 /// Bounded, sans-I/O DTLS 1.2 keying-material exporter (RFC 5705) and
 /// DTLS-SRTP master-key exporter (RFC 5764).
@@ -108,7 +109,7 @@ pub fn deriveSrtpSessionKeys(
     client_random: [handshake.random_length]u8,
     server_random: [handshake.random_length]u8,
     srtp_profile_id: u16,
-    remote_fingerprint: sdp.Fingerprint,
+    remote_fingerprint: Fingerprint,
 ) DtlsExporterError!dtls_srtp.SessionKeys {
     const profile = try protectionProfileFromId(srtp_profile_id);
     var exported = try exportSrtpKeyingMaterial(
@@ -150,8 +151,8 @@ fn expectHex(actual: []const u8, hex: []const u8) !void {
     try std.testing.expectEqualSlices(u8, expected, actual);
 }
 
-fn testFingerprint(seed: u8) sdp.Fingerprint {
-    var fingerprint: sdp.Fingerprint = .{ .bytes = undefined };
+fn testFingerprint(seed: u8) Fingerprint {
+    var fingerprint: Fingerprint = .{ .bytes = undefined };
     for (&fingerprint.bytes, 0..) |*byte, index| {
         byte.* = seed +% @as(u8, @intCast(index));
     }

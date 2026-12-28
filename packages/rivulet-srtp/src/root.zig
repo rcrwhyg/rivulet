@@ -1,6 +1,6 @@
 const std = @import("std");
 const rtp = @import("rivulet_rtp");
-const rtcp = @import("rivulet_rtcp");
+const rtcp = rtp.rtcp;
 
 /// Bounded AES-128-GCM/AES-256-GCM SRTP and SRTCP transforms for one direction.
 /// Inbound RTP uses a bounded sliding replay window and supports in-window
@@ -54,7 +54,7 @@ fn allZero(bytes: []const u8) bool {
 }
 
 /// Derived AES-128-GCM or AES-256-GCM session key and salt for one directional
-/// context. DTLS-SRTP callers should obtain these through `webrtc_dtls_srtp`.
+/// context. DTLS-SRTP callers obtain these through `rivulet_dtls.dtls_srtp`.
 pub const Config = struct {
     key: KeyMaterial,
     salt: [salt_length]u8,

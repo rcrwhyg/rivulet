@@ -14,7 +14,7 @@ infrastructure.
 External Zig consumers need to adopt bounded capabilities without adopting
 Rivulet's CLI, configuration, Control API, registry, runtime or deployment
 model. External adoption validates package boundaries, but must not force
-premature API freezes or interrupt Rivulet's current phase.
+premature API freezes or interrupt Rivulet's ongoing development.
 
 ## Decision
 
@@ -35,14 +35,16 @@ premature API freezes or interrupt Rivulet's current phase.
    of micro-packages.
 5. ADRs and public project documentation must describe only Rivulet and
    generic external consumers. References to unrelated external projects,
-   their licenses, milestones, or private integration context are prohibited.
+   their licenses, release histories, or private integration context are
+   prohibited.
 
 ## Library candidates
 
 ADR 0006 supersedes the earlier broad `rivulet-rtc` and `rivulet-media-core`
-candidates. Batch 0 fixes the public naming registry, package boundaries and
-dependency rules without creating empty packages. Approved protocol package
-names are recorded in ADR 0006 and `policy/deny.toml`.
+candidates. The active package registry fixes the public naming registry,
+package boundaries and dependency rules without creating speculative packages.
+Approved protocol package names are recorded in ADR 0006 and
+`policy/deny.toml`.
 
 ## Product-only boundaries
 

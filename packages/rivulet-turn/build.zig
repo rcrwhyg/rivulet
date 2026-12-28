@@ -40,7 +40,20 @@ pub fn build(b: *std.Build) void {
     const integration_tests = b.addTest(.{ .root_module = integration });
     const run_integration_tests = b.addRunArtifact(integration_tests);
 
+    const server_integration = b.createModule(.{
+        .root_source_file = b.path("tests/turn_server_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "rivulet_turn", .module = turn },
+            .{ .name = "rivulet_stun", .module = stun },
+        },
+    });
+    const server_tests = b.addTest(.{ .root_module = server_integration });
+    const run_server_tests = b.addRunArtifact(server_tests);
+
     const test_step = b.step("test", "Run rivulet_turn tests");
     test_step.dependOn(&run_source_tests.step);
     test_step.dependOn(&run_integration_tests.step);
+    test_step.dependOn(&run_server_tests.step);
 }

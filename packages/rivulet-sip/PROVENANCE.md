@@ -1,6 +1,6 @@
 # Provenance
 
-This package contains original Rivulet source code authored for the Phase 6
+This package contains original Rivulet source code authored for Rivulet
 SIP/GB28181 interoperability core.
 
 - repository: `rcrwhyg/rivulet`

@@ -1418,7 +1418,8 @@ const WebRtcOfferHandler = struct {
                     .srtp_profiles = self.srtp_profiles,
                     .local_certificate_der = self.certificate_der,
                     .local_private_key = self.private_key,
-                    .expected_peer_fingerprint = remote.fingerprint,
+                    .expected_peer_fingerprint = rivulet_crypto_transport.webrtc_dtls_srtp
+                        .fromSdpFingerprint(remote.fingerprint),
                     .peer_context = "rivulet",
                     .now_unix_seconds = now_seconds,
                 },
@@ -3625,9 +3626,9 @@ test "configured SRT streams pre-provision registry records" {
     ));
 }
 
-test "rivulet CLI exposes current module phases" {
-    try std.testing.expectEqualStrings("0.1.0-phase1", rivulet_core.version);
-    try std.testing.expectEqualStrings("0.2.0-phase2", rivulet_server.version);
+test "rivulet CLI exposes current module versions" {
+    try std.testing.expectEqualStrings("0.1.0", rivulet_core.version);
+    try std.testing.expectEqualStrings("0.2.0", rivulet_server.version);
 }
 
 test "bounded poll timeout follows SRT timer deadlines" {
@@ -4884,8 +4885,9 @@ test "configured WebRTC runtime relays ICE DTLS and SRTP over TURN" {
                 .srtp_profiles = &profiles,
                 .local_certificate_der = certificate,
                 .local_private_key = private_key,
-                .expected_peer_fingerprint = runtime.fingerprint,
-                .peer_context = "rivulet-turn-client",
+                .expected_peer_fingerprint = rivulet_crypto_transport.webrtc_dtls_srtp
+                    .fromSdpFingerprint(runtime.fingerprint),
+                .peer_context = "rivulet_turn.client",
                 .now_unix_seconds = 1_800_000_000,
             },
         },
@@ -5828,7 +5830,8 @@ test "configured WebRTC runtime loops WHIP H264 media to WHEP subscriber" {
                 .srtp_profiles = &profiles,
                 .local_certificate_der = certificate,
                 .local_private_key = private_key,
-                .expected_peer_fingerprint = runtime.fingerprint,
+                .expected_peer_fingerprint = rivulet_crypto_transport.webrtc_dtls_srtp
+                    .fromSdpFingerprint(runtime.fingerprint),
                 .peer_context = "rivulet-pub-client",
                 .now_unix_seconds = 1_800_000_000,
             },
@@ -5875,7 +5878,8 @@ test "configured WebRTC runtime loops WHIP H264 media to WHEP subscriber" {
                 .srtp_profiles = &profiles,
                 .local_certificate_der = certificate,
                 .local_private_key = private_key,
-                .expected_peer_fingerprint = runtime.fingerprint,
+                .expected_peer_fingerprint = rivulet_crypto_transport.webrtc_dtls_srtp
+                    .fromSdpFingerprint(runtime.fingerprint),
                 .peer_context = "rivulet-sub-client",
                 .now_unix_seconds = 1_800_000_000,
             },

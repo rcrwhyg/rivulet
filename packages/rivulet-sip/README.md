@@ -2,7 +2,7 @@
 
 `rivulet-sip` is a standalone pure-Zig, sans-I/O SIP/2.0 core. It depends only
 on the Zig standard library and provides bounded wire parsing, Digest
-authentication and transaction state machines for Rivulet Phase 6.
+authentication and transaction state machines for Rivulet.
 
 ## Scope
 

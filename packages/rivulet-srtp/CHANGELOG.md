@@ -8,8 +8,8 @@ All notable changes to `rivulet-srtp` are documented in this file.
 
 - Initial standalone package extraction of the SRTP and SRTCP AES-GCM
   transforms.
-- Approved `rivulet-rtp` and `rivulet-rtcp` dependency isolation with
-  canonical development workspace paths.
+- Approved `rivulet-rtp` dependency isolation with canonical development
+  workspace path after ADR 0012 consolidated RTCP into `rivulet-rtp`.
 - RFC 7714 golden vectors, replay-window, padding, tamper, ROC unwrapping and
   key-zeroization coverage.
 - Corrected the AES-GCM SRTCP wire order to place the authentication tag

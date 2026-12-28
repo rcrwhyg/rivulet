@@ -1060,7 +1060,7 @@ const max_bundle_mids = types.max_tracks;
 /// Validates an RFC 8840 SDP fragment used by a WHIP/WHEP trickle-ICE PATCH.
 /// Candidate transports that Rivulet does not use are accepted syntactically
 /// and ignored by the ICE-lite server. Credential changes identify an ICE
-/// restart, which is explicitly outside the Phase 5 baseline.
+/// restart, which is explicitly outside the current WebRTC baseline.
 pub fn validateTrickleIceFragment(
     input: []const u8,
     expected_ice_ufrag: []const u8,

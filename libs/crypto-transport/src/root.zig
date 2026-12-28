@@ -1,10 +1,10 @@
 const std = @import("std");
 const core = @import("rivulet-core");
 const net = @import("rivulet-net");
-const rtp_analysis = @import("rivulet_rtp_analysis");
+const rtp_pkg = @import("rivulet_rtp");
 const srt_pkg = @import("rivulet_srt");
 
-pub const version = "0.5.0-phase5";
+pub const version = "0.5.0";
 pub const srt = @import("srt.zig");
 pub const srt_crypto = srt_pkg.crypto;
 pub const srt_handshake = srt_pkg.handshake;
@@ -41,15 +41,15 @@ pub const webrtc_signaling = @import("webrtc_signaling.zig");
 pub const webrtc_rtp = @import("webrtc_rtp.zig");
 pub const webrtc_srtp = @import("webrtc_srtp.zig");
 pub const webrtc_dtls_srtp = @import("webrtc_dtls_srtp.zig");
-pub const webrtc_rtcp_feedback = rtp_analysis.rtcp_feedback;
-pub const webrtc_rtcp_schedule = rtp_analysis.rtcp_schedule;
-pub const webrtc_rtx = rtp_analysis.rtx;
-pub const webrtc_keyframe = rtp_analysis.keyframe;
-pub const webrtc_rtp_extensions = rtp_analysis.rtp_extensions;
-pub const webrtc_rtp_extension_map = rtp_analysis.rtp_extension_map;
-pub const webrtc_twcc = rtp_analysis.twcc;
-pub const webrtc_bandwidth = rtp_analysis.bandwidth;
-pub const webrtc_rtx_suppress = rtp_analysis.rtx_suppress;
+pub const webrtc_rtcp_feedback = rtp_pkg.rtcp.feedback;
+pub const webrtc_rtcp_schedule = rtp_pkg.rtcp_schedule;
+pub const webrtc_rtx = rtp_pkg.rtx;
+pub const webrtc_keyframe = rtp_pkg.keyframe;
+pub const webrtc_rtp_extensions = rtp_pkg.header_extensions;
+pub const webrtc_rtp_extension_map = rtp_pkg.extension_map;
+pub const webrtc_twcc = rtp_pkg.rtcp.twcc;
+pub const webrtc_bandwidth = rtp_pkg.bandwidth;
+pub const webrtc_rtx_suppress = rtp_pkg.rtx_suppression;
 pub const webrtc_transport_fuzz = @import("webrtc_transport_fuzz.zig");
 pub const webrtc_session = @import("webrtc_session.zig");
 pub const webrtc_stun_fuzz = @import("webrtc_stun_fuzz.zig");
@@ -111,8 +111,8 @@ comptime {
     _ = srt_transport_fuzz;
 }
 
-test "crypto transport exposes Phase 5 SRT wire core" {
-    try std.testing.expectEqualStrings("0.5.0-phase5", version);
+test "crypto transport exposes SRT wire core" {
+    try std.testing.expectEqualStrings("0.5.0", version);
     try std.testing.expect(srt.DataPacket != void);
     try std.testing.expect(srt.ParsedStreamId != void);
     try std.testing.expect(webrtc_dtls.Record != void);
@@ -134,5 +134,5 @@ test "crypto transport exposes Phase 5 SRT wire core" {
     try std.testing.expect(webrtc_rtp.WebRtcRtpTransport != void);
     try std.testing.expect(webrtc_sctp.CommonHeader != void);
     try std.testing.expect(webrtc_sctp_data.SctpDataEndpoint != void);
-    try std.testing.expectEqualStrings(net.version, "0.1.0-phase1");
+    try std.testing.expectEqualStrings(net.version, "0.1.0");
 }

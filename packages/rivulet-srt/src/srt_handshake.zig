@@ -508,7 +508,7 @@ pub const CallerHandshake = struct {
         return now_us >= deadline;
     }
 
-    /// Produces the initial handshake datagram for the current phase.
+    /// Produces the initial handshake datagram for the current handshake state.
     pub fn start(
         self: *CallerHandshake,
         allocator: std.mem.Allocator,
@@ -1872,7 +1872,7 @@ fn testListener() !ListenerHandshake {
         .advertised_cipher = .aes_128,
         .maximum_transmission_unit = srt.max_mtu,
         .maximum_flow_window = 1_024,
-        .cookie_secret = "phase5-cookie-secret",
+        .cookie_secret = "srt-cookie-secret",
     });
 }
 
@@ -1971,7 +1971,7 @@ test "SRT listener accepts conclusion whose CIF peer is the listener" {
         .advertised_cipher = .aes_128,
         .maximum_transmission_unit = srt.max_mtu,
         .maximum_flow_window = 1_024,
-        .cookie_secret = "phase5-cookie-secret",
+        .cookie_secret = "srt-cookie-secret",
     });
     defer listener.deinit();
 
@@ -2106,7 +2106,7 @@ fn testListenerInstance() !ListenerHandshake {
         .advertised_cipher = .aes_128,
         .maximum_transmission_unit = srt.max_mtu,
         .maximum_flow_window = 1_024,
-        .cookie_secret = "phase5-cookie-secret",
+        .cookie_secret = "srt-cookie-secret",
     });
 }
 
@@ -2181,7 +2181,7 @@ test "SRT HSREQ and HSRSP negotiate configured TSBPD delays" {
         .advertised_cipher = .aes_128,
         .maximum_transmission_unit = srt.max_mtu,
         .maximum_flow_window = 1_024,
-        .cookie_secret = "phase5-cookie-secret",
+        .cookie_secret = "srt-cookie-secret",
         .receiver_delay_ms = 90,
         .sender_delay_ms = 200,
     });
@@ -2268,7 +2268,7 @@ test "SRT encrypted caller and listener negotiate independent direction keys" {
         .advertised_cipher = .aes_256,
         .maximum_transmission_unit = srt.max_mtu,
         .maximum_flow_window = 1_024,
-        .cookie_secret = "phase5-cookie-secret",
+        .cookie_secret = "srt-cookie-secret",
         .passphrase = "correct horse battery staple",
         .random = listener_random.random(),
     });
@@ -2355,7 +2355,7 @@ test "SRT encrypted handshake rejects a wrong passphrase and AES-192" {
         .advertised_cipher = .aes_128,
         .maximum_transmission_unit = srt.max_mtu,
         .maximum_flow_window = 1_024,
-        .cookie_secret = "phase5-cookie-secret",
+        .cookie_secret = "srt-cookie-secret",
         .passphrase = "wrong secret",
         .random = listener_random.random(),
     });

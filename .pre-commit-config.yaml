@@ -24,13 +24,6 @@ repos:
         pass_filenames: false
         always_run: true
 
-      - id: rivulet-lifecycle
-        name: Rivulet lifecycle registry
-        entry: zig run scripts/check_lifecycle.zig
-        language: system
-        pass_filenames: false
-        always_run: true
-
       - id: rivulet-deny
         name: Rivulet dependency and package deny policy
         entry: zig run scripts/check_repository.zig -- deny

@@ -1,4 +1,5 @@
-const rtcp = @import("rivulet_rtcp");
+const rtp = @import("rivulet_rtp");
+const rtcp = rtp.rtcp;
 
 pub const RtcpError = rtcp.RtcpError;
 pub const Error = rtcp.Error;

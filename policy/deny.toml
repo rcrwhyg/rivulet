@@ -6,30 +6,29 @@ package_directory_prefix = "packages/rivulet-"
 package_symbol_prefix = "rivulet_"
 package_module_prefix = "rivulet_"
 
-forbidden_package_tokens = ["wire", "codec", "core"]
+forbidden_package_tokens = [
+  "wire",
+  "codec",
+  "core",
+  "common",
+  "shared",
+  "util",
+  "tool",
+  "misc",
+]
 
 approved_packages = [
   "rivulet-rtp",
-  "rivulet-rtcp",
-  "rivulet-rtp-analysis",
+  "rivulet-rtp-h264",
   "rivulet-sdp",
-  "rivulet-sdp-negotiation",
   "rivulet-stun",
   "rivulet-ice",
-  "rivulet-ice-agent",
   "rivulet-turn",
-  "rivulet-turn-client",
-  "rivulet-turn-server",
-  "rivulet-rtp-h264",
-  "rivulet-rtsp",
-  "rivulet-rtsp-session",
-  "rivulet-rtmp",
-  "rivulet-rtmp-session",
-  "rivulet-srt",
-  "rivulet-srt-session",
-  "rivulet-dtls",
   "rivulet-srtp",
-  "rivulet-dtls-srtp",
+  "rivulet-dtls",
+  "rivulet-rtsp",
+  "rivulet-rtmp",
+  "rivulet-srt",
   "rivulet-sip",
 ]
 
@@ -37,26 +36,16 @@ approved_packages = [
 # on the Zig standard library and other approved pure protocol packages.
 pure_protocol_packages = [
   "rivulet-rtp",
-  "rivulet-rtcp",
-  "rivulet-rtp-analysis",
+  "rivulet-rtp-h264",
   "rivulet-sdp",
-  "rivulet-sdp-negotiation",
   "rivulet-stun",
   "rivulet-ice",
-  "rivulet-ice-agent",
   "rivulet-turn",
-  "rivulet-turn-client",
-  "rivulet-turn-server",
-  "rivulet-rtp-h264",
-  "rivulet-rtsp",
-  "rivulet-rtsp-session",
-  "rivulet-rtmp",
-  "rivulet-rtmp-session",
-  "rivulet-srt",
-  "rivulet-srt-session",
-  "rivulet-dtls",
   "rivulet-srtp",
-  "rivulet-dtls-srtp",
+  "rivulet-dtls",
+  "rivulet-rtsp",
+  "rivulet-rtmp",
+  "rivulet-srt",
   "rivulet-sip",
 ]
 
@@ -118,7 +107,7 @@ forbidden_package_path_components = [
 ]
 
 # External dependencies require an explicit approval block containing a URL,
-# fixed hash and license. No entries are approved in batch 0.
+# fixed hash and license. No entries are currently approved.
 # Development workspace manifests may reference another approved pure-protocol
 # sibling package only through its canonical sibling path (for example,
 # ".path = \"../rivulet-stun\""). Release audits reject every path, Git and

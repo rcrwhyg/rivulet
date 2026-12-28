@@ -1,6 +1,7 @@
 const std = @import("std");
 const dtls_pkg = @import("rivulet_dtls");
 const dtls_handshake = dtls_pkg.handshake_state;
+const dtls_srtp = @import("webrtc_dtls_srtp.zig");
 const datachannel = @import("webrtc_datachannel.zig");
 const sctp = @import("webrtc_sctp.zig");
 const sctp_data = @import("webrtc_sctp_data.zig");
@@ -164,7 +165,9 @@ test "WebRTC DataChannel transport runs SCTP and DCEP over DTLS application data
             .srtp_profiles = &profiles,
             .local_certificate_der = server_certificate,
             .local_private_key = server_key,
-            .expected_peer_fingerprint = client_fingerprint,
+            .expected_peer_fingerprint = dtls_srtp.fromSdpFingerprint(
+                client_fingerprint,
+            ),
             .peer_context = "rivulet-datachannel-peer",
             .now_unix_seconds = test_now_unix_seconds,
         },
@@ -201,7 +204,9 @@ test "WebRTC DataChannel transport runs SCTP and DCEP over DTLS application data
             .srtp_profiles = &profiles,
             .local_certificate_der = client_certificate,
             .local_private_key = client_key,
-            .expected_peer_fingerprint = server_fingerprint,
+            .expected_peer_fingerprint = dtls_srtp.fromSdpFingerprint(
+                server_fingerprint,
+            ),
             .now_unix_seconds = test_now_unix_seconds,
         },
         .data_channel = .{

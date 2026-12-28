@@ -1,7 +1,7 @@
 const std = @import("std");
 const core = @import("rivulet-core");
 
-pub const version = "0.2.0-phase2";
+pub const version = "0.2.0";
 pub const schema_version = 1;
 const srt_sequence_modulus: u32 = 1 << 31;
 const turn_server_max_credentials: usize = 64;
@@ -2607,7 +2607,7 @@ fn expectInvalidTurnServerConfig(fields: []const u8) !void {
 test "TURN server config validates relay pool, credentials and secrets" {
     var enabled = try parse(std.testing.allocator,
         \\{
-        \\  "server":{"id":"rivulet-turn-server"},
+        \\  "server":{"id":"turn-relay"},
         \\  "control":{"enabled":false},
         \\  "turn_server":{
         \\    "enabled":true,
@@ -3014,8 +3014,8 @@ test "ONVIF config validates discovery, identity and credentials" {
     ));
 }
 
-test "config version and schema are phase aligned" {
-    try std.testing.expectEqualStrings("0.2.0-phase2", version);
+test "config version and schema are aligned" {
+    try std.testing.expectEqualStrings("0.2.0", version);
     try std.testing.expect(std.mem.indexOf(u8, json_schema, "\"const\": 1") != null);
     try std.testing.expect(std.mem.indexOf(u8, json_schema, "\"turn_server\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, json_schema, "\"onvif\"") != null);

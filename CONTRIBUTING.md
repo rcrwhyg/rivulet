@@ -17,13 +17,16 @@
 Run these before submitting changes:
 
 ```bash
-zig fmt --check apps libs tests scripts build.zig
+zig fmt --check apps libs tests scripts packages build.zig
 zig run scripts/check_repository.zig -- pre-commit
 zig run scripts/check_repository.zig -- typos
 zig run scripts/check_repository.zig -- structure
 zig run scripts/check_repository.zig -- deny
+zig run scripts/check_packages.zig -- --fmt
 zig run scripts/check_packages.zig -- --list
 zig run scripts/check_packages.zig -- --test
+zig run scripts/check_packages.zig -- --build
+zig run scripts/check_packages.zig -- --cross
 zig test scripts/check_repository.zig
 zig test scripts/check_packages.zig
 zig build test
@@ -51,9 +54,11 @@ pre-commit hook repositories.
   pure protocol packages only.
 - Release package manifests forbid `.path`, Git and submodule dependencies.
   Dependencies use an approved URL plus fixed hash in `policy/deny.toml`.
-- Batch 0 does not create empty package directories. A package is added only
-  with its implementation, manifest, README, CHANGELOG, license, NOTICE and
-  provenance files.
+- Empty package directories are not created. A package is added only with its
+  implementation, manifest, README, CHANGELOG, license, NOTICE and provenance
+  files.
+- Required package checks cover Linux/macOS tests and Windows cross-builds.
+  `x86_64-freebsd` is an optional manual portability target.
 
 ## Version and release discipline
 

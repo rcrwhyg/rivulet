@@ -250,7 +250,7 @@ test "SRT subscriber bridge packetizes media frames into bounded outbound queue"
             .advertised_cipher = .aes_128,
             .maximum_transmission_unit = crypto.srt.max_mtu,
             .maximum_flow_window = 1_024,
-            .cookie_secret = "phase5-cookie-secret",
+            .cookie_secret = "srt-cookie-secret",
         },
         .{
             .track = tracks[0],

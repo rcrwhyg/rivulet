@@ -54,11 +54,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).module("rivulet_rtp");
 
-    const rtcp = b.dependency("rivulet_rtcp", .{
-        .target = target,
-        .optimize = optimize,
-    }).module("rivulet_rtcp");
-
     const sdp = b.dependency("rivulet_sdp", .{
         .target = target,
         .optimize = optimize,
@@ -79,30 +74,15 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).module("rivulet_turn");
 
-    const turn_server = b.dependency("rivulet_turn_server", .{
-        .target = target,
-        .optimize = optimize,
-    }).module("rivulet_turn_server");
-
     const srtp = b.dependency("rivulet_srtp", .{
         .target = target,
         .optimize = optimize,
     }).module("rivulet_srtp");
 
-    const dtls_srtp = b.dependency("rivulet_dtls_srtp", .{
-        .target = target,
-        .optimize = optimize,
-    }).module("rivulet_dtls_srtp");
-
     const dtls = b.dependency("rivulet_dtls", .{
         .target = target,
         .optimize = optimize,
     }).module("rivulet_dtls");
-
-    const rtp_analysis = b.dependency("rivulet_rtp_analysis", .{
-        .target = target,
-        .optimize = optimize,
-    }).module("rivulet_rtp_analysis");
 
     const rtp_h264 = b.dependency("rivulet_rtp_h264", .{
         .target = target,
@@ -118,11 +98,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).module("rivulet_rtsp");
-
-    const rtsp_session = b.dependency("rivulet_rtsp_session", .{
-        .target = target,
-        .optimize = optimize,
-    }).module("rivulet_rtsp_session");
 
     const srt = b.dependency("rivulet_srt", .{
         .target = target,
@@ -143,11 +118,9 @@ pub fn build(b: *std.Build) void {
             .{ .name = "rivulet-media", .module = media },
             .{ .name = "rivulet-net", .module = net },
             .{ .name = "rivulet_rtp", .module = rtp },
-            .{ .name = "rivulet_rtcp", .module = rtcp },
             .{ .name = "rivulet_sdp", .module = sdp },
             .{ .name = "rivulet_rtmp", .module = rtmp },
             .{ .name = "rivulet_rtsp", .module = rtsp },
-            .{ .name = "rivulet_rtsp_session", .module = rtsp_session },
         },
     });
 
@@ -164,11 +137,9 @@ pub fn build(b: *std.Build) void {
             .{ .name = "rivulet_stun", .module = stun },
             .{ .name = "rivulet_ice", .module = ice },
             .{ .name = "rivulet_turn", .module = turn },
-            .{ .name = "rivulet_turn_server", .module = turn_server },
+            .{ .name = "rivulet_rtp", .module = rtp },
             .{ .name = "rivulet_srtp", .module = srtp },
-            .{ .name = "rivulet_dtls_srtp", .module = dtls_srtp },
             .{ .name = "rivulet_dtls", .module = dtls },
-            .{ .name = "rivulet_rtp_analysis", .module = rtp_analysis },
             .{ .name = "rivulet_rtp_h264", .module = rtp_h264 },
             .{ .name = "rivulet_srt", .module = srt },
         },
@@ -200,7 +171,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const golden_tests = b.createModule(.{
-        .root_source_file = b.path("tests/golden/phase3/golden_test.zig"),
+        .root_source_file = b.path("tests/golden/protocols/golden_test.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
@@ -231,23 +202,23 @@ pub fn build(b: *std.Build) void {
     });
     b.installArtifact(exe);
 
-    const phase4_validator_module = b.createModule(.{
-        .root_source_file = b.path("apps/rivulet-tools/phase4_validate.zig"),
+    const media_fixture_validator_module = b.createModule(.{
+        .root_source_file = b.path("apps/rivulet-tools/media_fixture_validate.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
             .{ .name = "rivulet-formats", .module = formats },
         },
     });
-    const phase4_validator = b.addExecutable(.{
-        .name = "rivulet-phase4-validate",
-        .root_module = phase4_validator_module,
+    const media_fixture_validator = b.addExecutable(.{
+        .name = "rivulet-media-validate",
+        .root_module = media_fixture_validator_module,
     });
-    b.installArtifact(phase4_validator);
+    b.installArtifact(media_fixture_validator);
 
-    const phase6_gb28181_validator_module = b.createModule(.{
+    const gb28181_validator_module = b.createModule(.{
         .root_source_file = b.path(
-            "apps/rivulet-tools/phase6_gb28181_media_validate.zig",
+            "apps/rivulet-tools/gb28181_media_validate.zig",
         ),
         .target = target,
         .optimize = optimize,
@@ -258,11 +229,11 @@ pub fn build(b: *std.Build) void {
             .{ .name = "rivulet_rtp", .module = rtp },
         },
     });
-    const phase6_gb28181_validator = b.addExecutable(.{
-        .name = "rivulet-phase6-gb28181-validate",
-        .root_module = phase6_gb28181_validator_module,
+    const gb28181_validator = b.addExecutable(.{
+        .name = "rivulet-gb28181-validate",
+        .root_module = gb28181_validator_module,
     });
-    b.installArtifact(phase6_gb28181_validator);
+    b.installArtifact(gb28181_validator);
 
     const run_cmd = b.addRunArtifact(exe);
     run_cmd.addPassthruArgs();
@@ -276,20 +247,15 @@ pub fn build(b: *std.Build) void {
         media,
         formats,
         rtp,
-        rtcp,
         sdp,
         stun,
         ice,
         turn,
-        turn_server,
         srtp,
-        dtls_srtp,
         dtls,
-        rtp_analysis,
         rtp_h264,
         rtmp,
         rtsp,
-        rtsp_session,
         srt,
         sip,
         protocols,

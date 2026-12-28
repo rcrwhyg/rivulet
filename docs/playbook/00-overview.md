@@ -1,13 +1,13 @@
 # Rivulet 工程总览
 
-本手册记录 Rivulet 的工程边界、设计原则和研发路线。
+本手册记录 Rivulet 的工程边界、设计原则和当前能力范围。
 
 - 产品：**Rivulet Media Server**
 - 短名：**Rivulet**
 - CLI：`rivulet`
 - 仓库：`rcrwhyg/rivulet`
 - 许可：**Apache-2.0 OR MIT**
-- 生命周期：当前为 Phase 7 前置整理；共享包仍为 `0.0.0-dev`，尚未正式发布
+- 状态：development preview；共享包仍为 `0.0.0-dev`，尚未正式发布
 
 ## 1. 定位
 
@@ -44,38 +44,34 @@ libs/formats, libs/config, libs/observability, libs/server
   容器与分发原语、配置校验、事件/指标、Control API 与服务端适配
 
 packages/rivulet-*
-  可独立消费的纯协议包；依赖规则见 ADR 0006 和 policy/deny.toml
+  可独立消费的纯协议包；依赖规则见 ADR 0006、ADR 0012 和
+  policy/deny.toml
 ```
 
-## 4. 阶段路线
+## 4. 当前能力范围
 
-完整阶段说明见根目录 [`ROADMAP.md`](../../ROADMAP.md) 和
-[`docs/governance/project-lifecycle.md`](../governance/project-lifecycle.md)：
-
-1. Phase 0：仓库、许可、ADR、策略、CI 与发布闸门。
-2. Phase 1：网络与媒体内核。
-3. Phase 2：配置、Control API、事件与指标。
-4. Phase 3：RTMP/RTSP 协议核。
-5. Phase 4：容器格式、录制恢复与分发原语。
-6. Phase 5：SRT、WebRTC、DTLS/SRTP、ICE/TURN 与 DataChannel。
-7. Phase 6：SIP、GB28181 与 ONVIF 有界子集。
-8. Phase 7：稳定性、性能、集群接口与发布工程。
+- 可移植网络循环、定时器、socket、数据包、缓冲区和背压原语；
+- 帧、轨道、流、生产者/消费者、环形缓冲区、GOP 缓存与媒体管线；
+- JSON 配置校验、schema 与示例文档；
+- Control API v0、事件历史、SSE 分发与 Prometheus 文本指标；
+- RTMP、RTSP、RTP/RTCP、SDP、STUN、ICE-lite、TURN、DTLS、SRTP、SRT、
+  SIP、GB28181 与 ONVIF 的 sans-I/O 协议核心和适配器；
+- MP4/fMP4、MPEG-TS/PS、FLV、HLS/LL-HLS 与录制恢复原语；
+- 可选 CLI 传输适配器：SRT、WebRTC HTTP 信令、TURN UDP/TCP、SIP UDP/TCP、
+  GB28181 信令与 ONVIF HTTP/SOAP 有界子集。
 
 ## 5. 本手册目录
 
 - [`04-protocol-api-principles.md`](04-protocol-api-principles.md)：协议与
   API 设计原则
-- [`05-roadmap-engineering.md`](05-roadmap-engineering.md)：阶段研发路线与
-  工程纪律
 - [`06-governance-license.md`](06-governance-license.md)：许可、Cleanroom
   与依赖治理
 
-## 6. 当前门槛
+## 6. 当前边界
 
-- Phase 5 的自动化与本机互操作证据已记录在
-  [`docs/governance/phase-5-closeout.md`](../governance/phase-5-closeout.md)。
-- Phase 6 的 SIP、GB28181 信令/媒体与 ONVIF 有界子集已记录在对应治理文档；
-  真实 GB28181 设备和外部 ONVIF 设备/VMS 验收仍为独立 blocked 项。
-- Phase 7 的稳定性、性能、集群和发布工程尚未完成。
-- 共享包正式发布必须满足 ADR 0007、ADR 0009 和受保护发布流程；未获明确指令
-  不创建 tag 或 Release。
+- 实时 RTMP/RTSP/HLS 监听器尚未由 CLI 提供；对应协议核心保持 sans-I/O。
+- ONVIF `GetStreamUri` 返回配置的 URI，尚未启动实时 RTSP 媒体会话。
+- GB28181 真实设备验收与外部 ONVIF 设备/VMS 互操作尚未验证。
+- TLS server 传输栈的选择见 ADR 0008；当前网络适配器为明文。
+- 共享包发布遵循 ADR 0007、ADR 0009 与受保护发布流程；未获明确指令不创建
+  tag 或 Release。

@@ -50,3 +50,36 @@ test "parsed CSRC values outlive the parser frame" {
     try std.testing.expectEqual(@as(u32, 0xaabbccdd), parsed.csrc[0]);
     try std.testing.expectEqual(@as(u32, 0x01020304), parsed.csrc[1]);
 }
+
+test "rivulet_rtp header extensions share the package boundary" {
+    const elements = [_]rtp.header_extensions.Element{
+        .{ .id = 1, .data = "mid" },
+    };
+    const wire = try rtp.header_extensions.encodeOneByte(
+        std.testing.allocator,
+        &elements,
+    );
+    defer std.testing.allocator.free(wire);
+    try std.testing.expectEqualStrings(
+        "mid",
+        (try rtp.header_extensions.findOneByte(wire, 1)).?,
+    );
+}
+
+test "rivulet_rtp RTX round trips an RTP packet" {
+    const allocator = std.testing.allocator;
+    const original = try rtp.encode(allocator, .{
+        .payload_type = 96,
+        .sequence = 41,
+        .timestamp = 90_000,
+        .ssrc = 7,
+        .payload = "rtp",
+    });
+    defer allocator.free(original);
+
+    const rtx = try rtp.rtx.encode(allocator, original, 5, 8, 97);
+    defer allocator.free(rtx);
+    const decoded = try rtp.rtx.decode(rtx);
+    try std.testing.expectEqual(@as(u16, 41), decoded.original_sequence);
+    try std.testing.expectEqualSlices(u8, original, decoded.original_rtp);
+}

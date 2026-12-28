@@ -31,7 +31,31 @@ pub fn build(b: *std.Build) void {
     const integration_tests = b.addTest(.{ .root_module = integration });
     const run_integration_tests = b.addRunArtifact(integration_tests);
 
+    const rtcp_integration = b.createModule(.{
+        .root_source_file = b.path("tests/rtcp_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "rivulet_rtp", .module = rtp },
+        },
+    });
+    const rtcp_tests = b.addTest(.{ .root_module = rtcp_integration });
+    const run_rtcp_tests = b.addRunArtifact(rtcp_tests);
+
+    const controls_integration = b.createModule(.{
+        .root_source_file = b.path("tests/rtp_controls_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "rivulet_rtp", .module = rtp },
+        },
+    });
+    const controls_tests = b.addTest(.{ .root_module = controls_integration });
+    const run_controls_tests = b.addRunArtifact(controls_tests);
+
     const test_step = b.step("test", "Run rivulet_rtp tests");
     test_step.dependOn(&run_source_tests.step);
     test_step.dependOn(&run_integration_tests.step);
+    test_step.dependOn(&run_rtcp_tests.step);
+    test_step.dependOn(&run_controls_tests.step);
 }

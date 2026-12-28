@@ -15,19 +15,23 @@ these settings in GitHub.
   - pre-commit equivalent checks;
   - typos;
   - package structure audit;
-  - lifecycle registry audit and self-tests;
   - dependency deny audit;
   - pure-Zig policy;
   - Linux and macOS root tests;
-  - existing Linux root cross-target builds.
-- Require the grouped CI job contexts: `policy`, `root-linux`,
-  `package-test-linux`, `package-cross-windows`, `package-cross-freebsd`,
-  and `macos`.
+  - existing Linux root cross-target builds;
+  - independent package formatting, tests and builds on Linux;
+  - independent package Windows cross-builds.
+- Require the grouped CI job contexts: `linux-core`,
+  `package-test-linux`, `package-cross-windows`, and `macos`.
 - While shared packages live in one monorepo, CI groups checks by platform to
   stay within GitHub-hosted runner concurrency limits.
   `scripts/check_packages.zig` must still execute every discovered package
   independently in its own directory. Revisit the grouping when packages move
   to standalone repositories.
+- FreeBSD is not a required product platform. `x86_64-freebsd` remains
+  available as an optional manual portability target through
+  `scripts/check_packages.zig -- --target x86_64-freebsd` and is not a
+  required CI context.
 - Require branches to be up to date before merging.
 - Require linear history and signed commits where available.
 - Restrict bypass permissions to designated maintainers.
@@ -72,11 +76,11 @@ pin the complete commit SHA, keep the reviewed tag comment and pass full CI.
 - Create an Environment named `package-release`.
 - Require manual approval from an administrator or designated release
   reviewer.
-- Prevent self-review if GitHub plan support permits it.
+- Prevent self-review when the GitHub subscription tier supports it.
 - Restrict deployment branches and tags to protected `main` and
   `rivulet-*-v*` tags.
 - Disable administrator bypass where possible.
-- Use the environment for both draft staging and final publication approval so
+- Use the environment for both draft creation and final publication approval so
   a reviewer can inspect the generated draft and assets before publication.
 
 ## Release immutability
@@ -101,5 +105,5 @@ After changing repository settings, verify:
    cannot publish.
 5. A tag run stops at the `package-release` environment approval gate.
 6. A published release cannot have assets overwritten by a rerun.
-7. A CI run produces the six grouped job contexts above and only one
+7. A CI run produces the four grouped job contexts above and only one
    GitHub-hosted macOS job.

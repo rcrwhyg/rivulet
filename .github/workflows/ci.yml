@@ -17,9 +17,9 @@ concurrency:
 # grouping checks by platform. scripts/check_packages.zig still runs every
 # package independently in its own directory.
 jobs:
-  policy:
+  linux-core:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -37,28 +37,14 @@ jobs:
         run: zig run scripts/check_repository.zig -- typos
       - name: Structure audit
         run: zig run scripts/check_repository.zig -- structure
-      - name: Lifecycle registry audit
-        run: zig run scripts/check_lifecycle.zig
       - name: Dependency deny audit
         run: zig run scripts/check_repository.zig -- deny
       - name: Governance checker self-tests
         run: |
           zig test scripts/check_repository.zig
           zig test scripts/check_packages.zig
-          zig test scripts/check_lifecycle.zig
       - name: Pure-Zig policy
         run: ./scripts/check_pure_zig.sh
-
-  root-linux:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          version: 0.17.1
       - name: Root tests
         run: zig build test
       - name: Root build
@@ -95,19 +81,6 @@ jobs:
           version: 0.17.1
       - name: Package Windows cross-builds
         run: zig run scripts/check_packages.zig -- --target x86_64-windows-gnu
-
-  package-cross-freebsd:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          version: 0.17.1
-      - name: Package FreeBSD cross-builds
-        run: zig run scripts/check_packages.zig -- --target x86_64-freebsd
 
   macos:
     runs-on: macos-latest

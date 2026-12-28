@@ -1,8 +1,11 @@
 # rivulet_turn
 
-`rivulet-turn` is a standalone pure-Zig, sans-I/O TURN protocol core and
-client-side control state machine. It depends only on the Zig standard library
-and the approved `rivulet-stun` wire package.
+`rivulet-turn` is a standalone pure-Zig, sans-I/O TURN protocol package. It
+depends only on the Zig standard library and the approved `rivulet-stun`
+package. Protocol attributes live in `rivulet_turn.attributes`, stream framing
+in `rivulet_turn.framing`, client control in `rivulet_turn.client`, and server
+allocation policy in `rivulet_turn.server`; top-level re-exports preserve the
+existing client API.
 
 ## Scope
 
@@ -15,12 +18,15 @@ and the approved `rivulet-stun` wire package.
 - long-term credential key derivation using `std.crypto`;
 - sans-I/O `TurnClient` allocation, refresh, permission, ChannelBind, relayed
   data and error-response state transitions with explicit expiry tracking.
+- sans-I/O `TurnServer` UDP/TCP allocation policy with credential challenges,
+  permissions, channels, reservations, relayed data/ICMP, expiry and
+  DONT-FRAGMENT policy.
 
-The package owns no sockets, timers, retransmission adapters, CLI or server
-allocation policy. Server-side policy remains in the future
-`rivulet-turn-server` package candidate. Parsed incoming payload slices borrow
-the caller's datagram; `TurnClient` owns its bounded allocation, permission,
-channel and transaction storage and must be released with `deinit`.
+The package owns no sockets, timers, retransmission adapters, CLI or event
+loop. Server-side allocation policy is exposed as `rivulet_turn.server`; client
+control is exposed as `rivulet_turn.client`. Parsed incoming payload slices
+borrow the caller's datagram; `TurnClient` and `TurnServer` own bounded state
+and must be released with `deinit`.
 
 ## Dependency status
 
@@ -34,16 +40,16 @@ created.
 ## API
 
 ```zig
-const turn = @import("rivulet_turn");
+const client = @import("rivulet_turn").client;
 
-var client = try turn.TurnClient.init(allocator, .{
+var turn_client = try client.TurnClient.init(allocator, .{
     .server = server_endpoint,
     .username = "user",
     .password = "pass",
 });
-defer client.deinit();
+defer turn_client.deinit();
 
-const request = try client.startAllocate(
+const request = try turn_client.startAllocate(
     allocator,
     transaction_id,
     0,

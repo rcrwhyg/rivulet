@@ -3,64 +3,64 @@
 These scripts require external desktop/media tools and are not part of CI.
 
 - `ffmpeg_record_fixture.sh` records a small H.264/AAC FLV fixture with ffmpeg.
-- `ffmpeg_phase4_fixture.sh` generates MP4, MPEG-TS and fMP4 HLS fixtures with
+- `ffmpeg_media_fixture.sh` generates MP4, MPEG-TS and fMP4 HLS fixtures with
   ffmpeg, validates them with ffprobe, and then validates their structure with
-  the pure-Zig `rivulet-phase4-validate` tool.
+  the pure-Zig `rivulet-media-validate` tool.
 - `vlc_play_fixture.sh` validates a committed or locally recorded FLV fixture.
 - `obs_http_flv_checklist.md` is the manual OBS checklist for a future runner
   media listener.
-- `phase5_local_interop.py` independently exercises the local TURN-over-TCP and
+- `srt_turn_interop.py` independently exercises the local TURN-over-TCP and
   SRT (none/AES-128/AES-256) runtime paths, official `srt-live-transmit`, and
   libsrt-enabled `ffmpeg` push/play without launching a browser or contacting
   a remote host.
-- `phase5_webrtc_browser.py` runs one controlled isolated headless Chrome
+- `webrtc_browser_interop.py` runs one controlled isolated headless Chrome
   loopback WHIP/WHEP check, writes a user-space UDP proxy pcap, and validates
   CORS, partial m-line rejection, trickle PATCH, DTLS-SRTP media and DELETE.
-- `phase6_sip_interop.py` runs an independent Python standard-library SIP/2.0
+- `sip_interop.py` runs an independent Python standard-library SIP/2.0
   UAC against the native Rivulet CLI over loopback UDP and TCP, covering
   RFC 7616 Digest 401/retry, REGISTER bindings, MESSAGE, OPTIONS,
   INVITE/401-ACK/100/200/ACK/BYE, TCP fragmentation and pipelining.
-- `phase6_sipp_interop.py` runs third-party SIPp 3.8.1 scenarios over loopback
+- `sipp_interop.py` runs third-party SIPp 3.8.1 scenarios over loopback
   UDP and TCP with SHA-256 Digest, covering REGISTER, MESSAGE and
   INVITE/ACK/BYE.
-- `phase6_gb28181_interop.py` runs an independent Python GB28181 device
+- `gb28181_interop.py` runs an independent Python GB28181 device
   simulator and, when SIPp is available, the
   `sipp/gb28181_register_keepalive.xml` scenario against the native CLI over
   loopback, validating numeric-domain registration, same-source Keepalive,
   platform-initiated Catalog/DeviceInfo queries, device query responses,
   error responses and published metrics.
-- `phase6_gb28181_media_interop.py` uses a local FFmpeg binary to generate
+- `gb28181_media_interop.py` uses a local FFmpeg binary to generate
   H.264 MPEG-1 and MPEG-2 Program Stream fixtures and runs the native
-  `rivulet-phase6-gb28181-validate` tool, which wraps the bytes in RTP and
+  `rivulet-gb28181-validate` tool, which wraps the bytes in RTP and
   confirms PS demux, H.264 access-unit assembly and media consumer delivery.
 
 ## Committed fixture
 
 `tests/fixtures/interop/http_flv_smoke.flv` is a deterministic Rivulet-generated
-FLV fixture with one AVC sequence tag. `tests/golden/phase3` embeds the same
+FLV fixture with one AVC sequence tag. `tests/golden/protocols` embeds the same
 bytes in CI. It exercises the parser and delivery envelope; it is not an
 externally recorded media stream.
 
-## Phase 4 external fixtures
+## Media fixtures
 
 Run `zig build` first, then:
 
 ```bash
-./scripts/interop/ffmpeg_phase4_fixture.sh
+./scripts/interop/ffmpeg_media_fixture.sh
 ```
 
-The default output is `zig-out/interop/phase4`, which is ignored by Git. The
+The default output is `zig-out/interop/media`, which is ignored by Git. The
 script requires local `ffmpeg` and `ffprobe`, is not part of CI, and does not
 make either tool a Rivulet runtime dependency. Override the output directory by
-passing a path; override duration with `RIVULET_PHASE4_DURATION`.
+passing a path; override duration with `RIVULET_MEDIA_FIXTURE_DURATION`.
 
-## Phase 5 local interoperability
+## SRT and TURN interoperability
 
 Build the native CLI first, then run:
 
 ```bash
 zig build
-python3 scripts/interop/phase5_local_interop.py
+python3 scripts/interop/srt_turn_interop.py
 ```
 
 Use `--turn-only` or `--srt-only` for a focused run. The script starts the local
@@ -117,20 +117,20 @@ Host tool availability is reported explicitly and capture is never automatic:
 
 - `ffmpeg` without the `srt` protocol is reported as `SKIP`; the local oracle
   summary only claims ffmpeg push/play when a libsrt-enabled binary passes;
-- `tshark` is used offline by `phase5_webrtc_browser.py`, not for live capture;
+- `tshark` is used offline by `webrtc_browser_interop.py`, not for live capture;
 - `tcpdump` is present, but loopback BPF capture requires host privileges and is
   intentionally not attempted.
 
 This harness combines independent protocol oracles with optional official
 libsrt/ffmpeg and controlled Chrome checks.
 
-## Phase 6 SIP loopback oracle
+## SIP loopback oracle
 
 Build the native CLI first, then run:
 
 ```bash
 zig build
-python3 -B scripts/interop/phase6_sip_interop.py
+python3 -B scripts/interop/sip_interop.py
 ```
 
 The script reserves one loopback port for both UDP and TCP, starts
@@ -145,7 +145,7 @@ For the external-tool gate, install SIPp as a development-only tool (for
 example with Homebrew) and run:
 
 ```bash
-python3 -B scripts/interop/phase6_sipp_interop.py
+python3 -B scripts/interop/sipp_interop.py
 ```
 
 The script uses `sipp -auth_uri example.com` so the Digest `uri` matches the
@@ -156,13 +156,13 @@ for `Authorization: Digest` with `algorithm=SHA-256`, and validates the
 `external_network=false` without launching a browser. SIPp and its libraries
 are never Rivulet runtime dependencies.
 
-## Phase 6 GB28181 loopback check
+## GB28181 loopback check
 
 Build the native CLI first, then run:
 
 ```bash
 zig build
-python3 -B scripts/interop/phase6_gb28181_interop.py
+python3 -B scripts/interop/gb28181_interop.py
 ```
 
 The script uses the GB28181 numeric SIP domain `3402000000`, device ID
@@ -176,15 +176,15 @@ Prometheus metrics through the authenticated Control API. If `sipp` is on
 `gb28181_register_keepalive.xml` scenario. Everything runs on `127.0.0.1` and
 does not exercise media, ONVIF or external networks.
 
-## Phase 6 GB28181 RTP/PS media check
+## GB28181 RTP/PS media check
 
 Build the native validator first, then run:
 
 ```bash
 zig build
-python3 -B scripts/interop/phase6_gb28181_media_interop.py \
+python3 -B scripts/interop/gb28181_media_interop.py \
   --ffmpeg $FFMPEG \
-  --validator zig-out/bin/rivulet-phase6-gb28181-validate
+  --validator zig-out/bin/rivulet-gb28181-validate
 ```
 
 The script generates one-second, five-frame H.264 fixtures with the MPEG-1
@@ -195,13 +195,13 @@ final flush. Expected output reports 4 PES, 5 frames, 1 keyframe and 6897
 bytes per fixture with `ok=true` and `external_network=false`. FFmpeg is a
 development-only tool and is not a Rivulet runtime or build dependency.
 
-## Phase 6 ONVIF loopback check
+## ONVIF loopback check
 
 Build the native CLI first, then run:
 
 ```bash
 zig build
-python3 -B scripts/interop/phase6_onvif_interop.py \
+python3 -B scripts/interop/onvif_interop.py \
   --binary zig-out/bin/rivulet
 ```
 
@@ -219,14 +219,14 @@ The script validates the bounded Profile S/Discovery/Stream URI subset only.
 It does not validate TLS/HTTPS, a live RTSP media listener, Events/PTZ/Imaging/
 analytics/recording or physical ONVIF device/VMS certification.
 
-## Phase 5 Chrome/WebRTC controlled check
+## Chrome/WebRTC controlled check
 
 Build the native CLI and run:
 
 ```bash
 zig build
-python3 -B scripts/interop/phase5_webrtc_browser.py \
-  --pcap-out zig-out/interop/phase5-webrtc-browser.pcap
+python3 -B scripts/interop/webrtc_browser_interop.py \
+  --pcap-out zig-out/interop/webrtc-browser.pcap
 ```
 
 The script uses one isolated headless Chrome process with a temporary profile,
