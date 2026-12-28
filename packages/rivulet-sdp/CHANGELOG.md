@@ -14,3 +14,5 @@ All notable changes to `rivulet-sdp` are documented in this file.
 - Constrained RTSP `RTP/AVP` session description builder and parser.
 - Exact wire vectors, ownership cleanup, malformed input, attribute mutation
   and truncation coverage.
+- Shared SDP types remain at the package root; WebRTC operations are exposed
+  only through `sdp.webrtc` and RTSP operations through `sdp.rtsp`.

@@ -7,6 +7,7 @@ const crypto = @import("rivulet-crypto-transport");
 const observability = @import("rivulet-observability");
 const metrics_source = @import("metrics_source.zig");
 const srt_metrics = @import("srt_metrics.zig");
+const rivulet_srt = @import("rivulet_srt");
 
 pub const Error = binding_mod.AdmissionError ||
     crypto.srt_caller_session.Error || std.mem.Allocator.Error || error{
@@ -31,7 +32,7 @@ pub const Config = crypto.srt_caller_session.Config;
 pub const SrtCallerRegistrySession = struct {
     allocator: std.mem.Allocator,
     stream_id: []u8,
-    parsed_stream_id: crypto.srt.ParsedStreamId,
+    parsed_stream_id: crypto.srt_stream_id.ParsedStreamId,
     caller: crypto.srt_caller_session.SrtCallerSession,
     binding: binding_mod.SrtRegistryBinding,
     registry_session_id: ?core.StableId = null,
@@ -47,7 +48,7 @@ pub const SrtCallerRegistrySession = struct {
         if (config.handshake.stream_id.len == 0) return error.InvalidStreamId;
         const stream_id = allocator.dupe(u8, config.handshake.stream_id) catch |err| return err;
         errdefer allocator.free(stream_id);
-        const parsed = crypto.srt.parseStreamId(stream_id) catch |err| return err;
+        const parsed = crypto.srt_stream_id.parseStreamId(stream_id) catch |err| return err;
         var caller_config = config;
         caller_config.handshake.stream_id = stream_id;
         const caller = crypto.srt_caller_session.SrtCallerSession.init(
@@ -134,7 +135,7 @@ pub const SrtCallerRegistrySession = struct {
         allocator: std.mem.Allocator,
         now_us: u64,
         timestamp_microseconds: u32,
-    ) Error!crypto.srt_handshake.CallerWire {
+    ) Error!rivulet_srt.handshake.CallerWire {
         if (self.state != .initial) return error.UnexpectedState;
         const wire = self.caller.startHandshake(
             allocator,
@@ -153,7 +154,7 @@ pub const SrtCallerRegistrySession = struct {
         allocator: std.mem.Allocator,
         now_us: u64,
         timestamp_microseconds: u32,
-    ) Error!?crypto.srt_handshake.CallerWire {
+    ) Error!?rivulet_srt.handshake.CallerWire {
         if (self.state != .handshaking) return error.UnexpectedState;
         const wire = self.caller.retryHandshake(
             allocator,
@@ -177,7 +178,7 @@ pub const SrtCallerRegistrySession = struct {
         now_us: u64,
         timestamp_microseconds: u32,
         now_ns: u64,
-    ) Error!?crypto.srt_handshake.CallerWire {
+    ) Error!?rivulet_srt.handshake.CallerWire {
         if (self.state != .handshaking) return error.UnexpectedState;
         const wire = self.caller.handleHandshake(
             allocator,
@@ -312,7 +313,7 @@ test "SRT caller registry session admits publisher and marks live" {
         .stream_id = "caller-publisher",
     };
     const stream = try registry.createStream(.{ .key = stream_key }, 1);
-    const stream_id = try crypto.srt.formatStreamId(allocator, stream_key, .publisher);
+    const stream_id = try crypto.srt_stream_id.formatStreamId(allocator, stream_key, .publisher);
     defer allocator.free(stream_id);
     var producer = media.Pipeline.init(allocator, 4);
     defer producer.deinit();
@@ -324,7 +325,7 @@ test "SRT caller registry session admits publisher and marks live" {
             .handshake = .{
                 .caller_socket_id = 0x1111_1111,
                 .initial_sequence = 100,
-                .maximum_transmission_unit = crypto.srt.max_mtu,
+                .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
                 .maximum_flow_window = 1_024,
                 .stream_id = stream_id,
                 .advertised_cipher = .none,
@@ -336,12 +337,12 @@ test "SRT caller registry session admits publisher and marks live" {
         },
     );
     defer caller_session.deinit();
-    var listener = try crypto.srt_handshake.ListenerHandshake.init(.{
+    var listener = try rivulet_srt.handshake.ListenerHandshake.init(.{
         .local_socket_id = 0x5352_5400,
         .local_address = .{ 0x7f00_0001, 0, 0, 0 },
         .local_port = 9710,
         .advertised_cipher = .aes_128,
-        .maximum_transmission_unit = crypto.srt.max_mtu,
+        .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
         .maximum_flow_window = 1_024,
         .cookie_secret = "caller-registry-secret",
     });
@@ -433,7 +434,7 @@ test "SRT caller registry session maps subscriber roles" {
         .stream_id = "caller-subscriber",
     };
     _ = try registry.createStream(.{ .key = stream_key }, 1);
-    const stream_id = try crypto.srt.formatStreamId(allocator, stream_key, .subscriber);
+    const stream_id = try crypto.srt_stream_id.formatStreamId(allocator, stream_key, .subscriber);
     defer allocator.free(stream_id);
     var producer = media.Pipeline.init(allocator, 4);
     defer producer.deinit();
@@ -445,7 +446,7 @@ test "SRT caller registry session maps subscriber roles" {
             .handshake = .{
                 .caller_socket_id = 0x1111_2222,
                 .initial_sequence = 200,
-                .maximum_transmission_unit = crypto.srt.max_mtu,
+                .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
                 .maximum_flow_window = 1_024,
                 .stream_id = stream_id,
                 .advertised_cipher = .none,
@@ -457,12 +458,12 @@ test "SRT caller registry session maps subscriber roles" {
         },
     );
     defer caller_session.deinit();
-    var listener = try crypto.srt_handshake.ListenerHandshake.init(.{
+    var listener = try rivulet_srt.handshake.ListenerHandshake.init(.{
         .local_socket_id = 0x5352_5400,
         .local_address = .{ 0x7f00_0001, 0, 0, 0 },
         .local_port = 9710,
         .advertised_cipher = .aes_128,
-        .maximum_transmission_unit = crypto.srt.max_mtu,
+        .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
         .maximum_flow_window = 1_024,
         .cookie_secret = "caller-subscriber-secret",
     });
@@ -519,7 +520,7 @@ test "SRT caller registry policy denial closes media state" {
         .stream_id = "caller-denied",
     };
     _ = try registry.createStream(.{ .key = stream_key }, 1);
-    const stream_id = try crypto.srt.formatStreamId(allocator, stream_key, .publisher);
+    const stream_id = try crypto.srt_stream_id.formatStreamId(allocator, stream_key, .publisher);
     defer allocator.free(stream_id);
     var producer = media.Pipeline.init(allocator, 4);
     defer producer.deinit();
@@ -531,7 +532,7 @@ test "SRT caller registry policy denial closes media state" {
             .handshake = .{
                 .caller_socket_id = 0x1111_3333,
                 .initial_sequence = 300,
-                .maximum_transmission_unit = crypto.srt.max_mtu,
+                .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
                 .maximum_flow_window = 1_024,
                 .stream_id = stream_id,
                 .advertised_cipher = .none,
@@ -543,12 +544,12 @@ test "SRT caller registry policy denial closes media state" {
         },
     );
     defer caller_session.deinit();
-    var listener = try crypto.srt_handshake.ListenerHandshake.init(.{
+    var listener = try rivulet_srt.handshake.ListenerHandshake.init(.{
         .local_socket_id = 0x5352_5400,
         .local_address = .{ 0x7f00_0001, 0, 0, 0 },
         .local_port = 9710,
         .advertised_cipher = .aes_128,
-        .maximum_transmission_unit = crypto.srt.max_mtu,
+        .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
         .maximum_flow_window = 1_024,
         .cookie_secret = "caller-denied-secret",
     });

@@ -1,12 +1,10 @@
 const std = @import("std");
 const core = @import("rivulet-core");
 const media = @import("rivulet-media");
+const rtmp = @import("rivulet_rtmp");
 const protocols = @import("rivulet-protocols");
 const registry_mod = @import("registry.zig");
 const model_mod = @import("model.zig");
-
-pub const rtmp = protocols.rtmp;
-pub const RtmpValue = rtmp.Value;
 
 pub const CommandState = enum(u8) {
     idle,
@@ -48,7 +46,7 @@ pub const SessionResult = struct {
     }
 };
 
-pub const SessionError = rtmp.CommandError || rtmp.DecodeError || core.Error || model_mod.PolicyHookError ||
+pub const SessionError = rtmp.command.CommandError || rtmp.command.DecodeError || core.Error || model_mod.PolicyHookError ||
     protocols.bridge.BridgeError || std.mem.Allocator.Error ||
     error{ WriteFailed, InvalidState, UnexpectedCommandArguments };
 
@@ -68,7 +66,7 @@ pub const RtmpRegistrySession = struct {
     stream_name: [256]u8 = @splat(0),
     stream_name_len: u8 = 0,
     media_bridge: ?*protocols.bridge.RtmpProducerBridge = null,
-    demuxer: rtmp.MediaDemuxer = .{},
+    demuxer: protocols.rtmp_media.Demuxer = .{},
     last_transaction_id: ?i32 = null,
 
     pub fn init(allocator: std.mem.Allocator, registry: *registry_mod.Registry, stream_id: core.StableId) RtmpRegistrySession {
@@ -109,10 +107,10 @@ pub const RtmpRegistrySession = struct {
         return self.handleCommand(&parsed.command);
     }
 
-    pub fn handleMediaMessage(self: *RtmpRegistrySession, message: rtmp.OwnedMessage) SessionError!SessionResult {
+    pub fn handleMediaMessage(self: *RtmpRegistrySession, message: rtmp.chunk.OwnedMessage) SessionError!SessionResult {
         if (self.state != .publishing) return self.errorResult(self.last_transaction_id orelse 0, "NOT_PUBLISHING", "media requires an active publish session");
         switch (message.type_id) {
-            rtmp.MessageTypeId.audio, rtmp.MessageTypeId.video => {},
+            rtmp.chunk.MessageTypeId.audio, rtmp.chunk.MessageTypeId.video => {},
             else => {
                 const response = try rtmp.command.encodeKnown(self.allocator, .result, self.last_transaction_id orelse 0, &.{.null});
                 return .{ .outcome = .ignored, .state = self.state, .response = response, .registry_session_id = self.registry_session_id };
@@ -155,7 +153,7 @@ pub const RtmpRegistrySession = struct {
         return self.errorResult(self.last_transaction_id orelse 0, "NO_MEDIA_BRIDGE", "producer bridge is not attached");
     }
 
-    fn handleCommand(self: *RtmpRegistrySession, command: *const rtmp.Command) SessionError!SessionResult {
+    fn handleCommand(self: *RtmpRegistrySession, command: *const rtmp.command.Command) SessionError!SessionResult {
         const known = command.known() orelse
             return self.errorResult(command.transactionInteger().?, "UNSUPPORTED_COMMAND", "command is not enabled");
         return switch (known) {
@@ -172,7 +170,7 @@ pub const RtmpRegistrySession = struct {
         };
     }
 
-    fn accept(self: *RtmpRegistrySession, command: *const rtmp.Command, state: CommandState, outcome: CommandOutcome) SessionError!SessionResult {
+    fn accept(self: *RtmpRegistrySession, command: *const rtmp.command.Command, state: CommandState, outcome: CommandOutcome) SessionError!SessionResult {
         const response = try rtmp.command.encodeKnown(self.allocator, .result, command.transactionInteger().?, &.{.null});
         self.state = state;
         return .{ .outcome = outcome, .state = state, .response = response, .registry_session_id = self.registry_session_id };
@@ -180,7 +178,7 @@ pub const RtmpRegistrySession = struct {
 
     fn open(
         self: *RtmpRegistrySession,
-        command: *const rtmp.Command,
+        command: *const rtmp.command.Command,
         role: registry_mod.SessionRole,
         state: CommandState,
         outcome: CommandOutcome,
@@ -229,7 +227,7 @@ pub const RtmpRegistrySession = struct {
         };
     }
 
-    fn pause(self: *RtmpRegistrySession, command: *const rtmp.Command) SessionError!SessionResult {
+    fn pause(self: *RtmpRegistrySession, command: *const rtmp.command.Command) SessionError!SessionResult {
         if (self.state != .publishing and self.state != .playing) {
             return self.errorResult(command.transactionInteger().?, "INVALID_STATE", "pause requires publish or play");
         }
@@ -245,7 +243,7 @@ pub const RtmpRegistrySession = struct {
         };
     }
 
-    fn close(self: *RtmpRegistrySession, command: *const rtmp.Command) SessionError!SessionResult {
+    fn close(self: *RtmpRegistrySession, command: *const rtmp.command.Command) SessionError!SessionResult {
         if (!self.registry_session_open) {
             return self.errorResult(command.transactionInteger().?, "SESSION_NOT_FOUND", "no registry session is active");
         }
@@ -266,7 +264,7 @@ pub const RtmpRegistrySession = struct {
     }
 
     fn errorResult(self: *RtmpRegistrySession, transaction_id: i32, code: []const u8, description: []const u8) SessionError!SessionResult {
-        var object: rtmp.ObjectMap = .empty;
+        var object: rtmp.amf0.ObjectMap = .empty;
         defer object.deinit(self.allocator);
         try object.putNoClobber(self.allocator, "level", .{ .string = "error" });
         try object.putNoClobber(self.allocator, "code", .{ .string = code });
@@ -289,7 +287,7 @@ fn logicalNow() u64 {
     return 0;
 }
 
-fn commandString(command: *const rtmp.Command, index: usize) ?[]const u8 {
+fn commandString(command: *const rtmp.command.Command, index: usize) ?[]const u8 {
     if (command.arguments.len <= index) return null;
     return switch (command.arguments[index]) {
         .string => |value| value,
@@ -297,7 +295,7 @@ fn commandString(command: *const rtmp.Command, index: usize) ?[]const u8 {
     };
 }
 
-fn encodeCommandPayload(allocator: std.mem.Allocator, known: rtmp.KnownCommand, transaction_id: i32, arguments: []const RtmpValue) std.mem.Allocator.Error![]u8 {
+fn encodeCommandPayload(allocator: std.mem.Allocator, known: rtmp.command.KnownCommand, transaction_id: i32, arguments: []const rtmp.amf0.Value) std.mem.Allocator.Error![]u8 {
     return rtmp.command.encodeKnown(allocator, known, transaction_id, arguments) catch |err| switch (err) {
         error.OutOfMemory => error.OutOfMemory,
         else => unreachable,
@@ -342,8 +340,8 @@ test "RTMP command adapter opens publish session and caches sequence metadata" {
     }
 
     const sequence_payload = [_]u8{ 0x17, 0x00, 0, 0, 0, 0x01, 0x64, 0x00, 0x28 };
-    const sequence = rtmp.OwnedMessage{
-        .type_id = rtmp.MessageTypeId.video,
+    const sequence = rtmp.chunk.OwnedMessage{
+        .type_id = rtmp.chunk.MessageTypeId.video,
         .stream_id = 1,
         .timestamp = 0,
         .payload = @constCast(&sequence_payload),

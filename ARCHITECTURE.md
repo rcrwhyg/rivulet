@@ -33,8 +33,8 @@ packages/rivulet-rtp
   allocation-free RTP/RTCP session analysis with RFC 3550 A.1 admission,
   detailed events and snapshots, randomized RFC 3550 report scheduling, and
   stateful bandwidth, keyframe-request and RTX-suppression controllers;
-  consumed via a local `.path` dependency and re-exported internally through
-  compatibility facades
+  consumed directly by Rivulet product adapters through the root `.path`
+  dependency
 
 packages/rivulet-rtp-h264
   RFC 6184 structural H264 RTP Single NAL Unit, STAP-A and FU-A
@@ -49,23 +49,24 @@ packages/rivulet-sdp
   canonical constrained SDP types, WebRTC WHIP/WHEP offer/answer parser and
   builder, and RTSP session description builder/parser; candidate endpoints use
   transport-neutral `Address`/`Endpoint` values with no STUN dependency;
-  consumed through a local `.path` dependency and re-exported by the protocols
-  and crypto-transport compatibility facades
+  consumed directly through a local `.path` dependency; shared SDP types remain
+  at the package root while WebRTC and RTSP operations live in the `webrtc` and
+  `rtsp` submodules
 
 packages/rivulet-stun
   bounded RFC 5389/8489 STUN message, padded attribute, IPv4/IPv6 mapped/XOR
   address, error-code, HMAC-SHA1 integrity and CRC32 fingerprint codecs;
-  consumed through a local `.path` dependency and re-exported by the
-  crypto-transport compatibility facade
+  consumed directly by ICE, TURN, WebRTC and server adapters through a local
+  `.path` dependency
 
 packages/rivulet-ice
   bounded server-side ICE-lite binding state machine with authenticated STUN
   Binding handling, 487/420 responses, consent freshness, nomination switching,
   failed-pair reclamation and deferred full agent/ICE-TCP work; depends on
   approved sibling `rivulet-stun` through canonical workspace development path
-  `../rivulet-stun`; consumed by root via a local `.path` dependency and
-  re-exported by the crypto-transport compatibility facade; release audit
-  rejects the workspace path until STUN is pinned to URL plus fixed hash
+  `../rivulet-stun`; consumed directly by WebRTC adapters through a local
+  `.path` dependency; release audit rejects the workspace path until STUN is
+  pinned to URL plus fixed hash
 
 packages/rivulet-turn
   complete TURN capability: bounded protocol attributes and stream framing in
@@ -74,19 +75,18 @@ packages/rivulet-turn
   single/dual allocations, permissions, channels, relayed data/ICMP,
   reservations, expiry and DONT-FRAGMENT policy; depends on approved sibling
   `rivulet-stun` through canonical workspace development path `../rivulet-stun`;
-  consumed by root via a local `.path` dependency and re-exported by the
-  crypto-transport compatibility facade; release audit rejects the workspace
-  path until STUN is pinned to URL plus fixed hash
+  exposes only the `errors`, `attributes`, `framing`, `client` and `server`
+  submodules; consumed directly through a local `.path` dependency; release
+  audit rejects the workspace path until STUN is pinned to URL plus fixed hash
 
 packages/rivulet-srtp
   bounded AES-128/256-GCM SRTP and SRTCP transforms with RFC 7714 IV layout,
   per-SSRC ROC/replay windows, padding preservation, compound RTCP/index
   validation through `rivulet_rtp.rtcp`, tamper rejection and explicit key
   zeroization; depends only on approved sibling `rivulet-rtp` through canonical
-  workspace path `../rivulet-rtp`; consumed by root via a local `.path`
-  dependency and re-exported by the crypto-transport compatibility facade;
-  release audit rejects the workspace path until RTP is pinned to URL plus
-  fixed hash
+  workspace path `../rivulet-rtp`; consumed directly by DTLS and WebRTC
+  adapters through a local `.path` dependency; release audit rejects the
+  workspace path until RTP is pinned to URL plus fixed hash
 
 packages/rivulet-dtls
   bounded DTLS 1.2 record/handshake framing,
@@ -95,30 +95,29 @@ packages/rivulet-dtls
   handshake state machine, package-owned `Fingerprint` and the `dtls_srtp`
   keying contract; SDP fingerprint mapping remains in the WebRTC product
   adapter; depends only on approved sibling `rivulet-srtp` through canonical
-  workspace path `../rivulet-srtp`; consumed by root via a local `.path`
-  dependency and re-exported as DTLS submodules by the crypto-transport
-  compatibility facade; release audit rejects the workspace path until SRTP is
-  pinned to URL plus fixed hash
+  workspace path `../rivulet-srtp`; consumed directly by DTLS and WebRTC
+  adapters through a local `.path` dependency; release audit rejects the
+  workspace path until SRTP is pinned to URL plus fixed hash
 
 packages/rivulet-rtsp
   std-only RTSP request/response messages, transport negotiation, interleaved
   framing, RTP-over-TCP routing and the `session` state machine; depends on
   approved siblings `rivulet-rtp` and `rivulet-sdp` through canonical workspace
-  paths; consumed by the
-  protocols compatibility facade; release audit rejects the paths until both
-  dependencies are pinned to URL plus fixed hashes
+  paths; consumed directly by the RTSP adapter and conformance layer; release
+  audit rejects the paths until both dependencies are pinned to URL plus fixed
+  hashes
 
 packages/rivulet-rtmp
   std-only RTMP classic handshake, bounded chunk decoder, AMF0 codec, command
   envelopes and protocol errors; the RTMP media demux bridge remains in
-  `libs/protocols` because it converts protocol messages into Rivulet media
-  packets
+  `libs/protocols` as a product adapter because it converts protocol messages
+  into Rivulet media packets
 
 packages/rivulet-srt
   std-only SRT packet framing, caller/listener/rendezvous handshakes, ACK/NAK
   flow control, TSBPD delivery, congestion/pacing, RTT estimation and adaptive
-  ACK frequency; consumed by the crypto-transport compatibility facade;
-  Rivulet media stream-id mapping and media-session adapters remain in
+  ACK frequency; consumed directly by SRT session adapters and the server
+  runtime; Rivulet media stream-id mapping and media-session adapters remain in
   `libs/crypto-transport`
 
 packages/rivulet-sip
@@ -134,7 +133,8 @@ packages/rivulet-sip
 packages/rivulet-*
   the active public package set is the 12 packages above. No speculative names
   are pre-approved, and no empty package directories are added. Package naming
-  and boundaries remain governed by ADR 0006, ADR 0009, ADR 0011 and ADR 0012
+  and boundaries remain governed by ADR 0006, ADR 0009, ADR 0011, ADR 0012 and
+  ADR 0014
 
 libs/core
   IDs, errors, version, primitive Rivulet model types
@@ -154,26 +154,26 @@ libs/formats
   and borrowed-frame source-to-container bridges
 
 libs/protocols
-  compatibility re-exports and product-facing bridges for the standalone RTMP,
-  RTSP, RTP/RTCP and SDP packages; RTMP audio/video media demux
-  and media-producer bridge, RTSP conformance/soak composition, golden and
-  deterministic malformed-input coverage, registry/codec-conformance adapters
-  and the RTMP command registry adapter remain here; GB28181 RTP/PS
-  stream demux, RTP reorder/gap reset, H.264 Annex B access-unit assembly and
-  media-pipeline publication also live here as sans-I/O primitives
+  product-facing adapters over standalone packages: RTMP audio/video media
+  demux and media-producer bridge, RTSP conformance/soak composition, golden
+  and deterministic malformed-input coverage, codec-conformance helpers, and
+  GB28181 RTP/PS stream demux, RTP reorder/gap reset, H.264 Annex B access-unit
+  assembly and media-pipeline publication. These modules import canonical
+  packages directly and do not mirror or re-export package APIs.
 
 libs/crypto-transport
   product-side SRT stream-id mapping and media/caller/rendezvous session
-  adapters, WebRTC transport/session composition, TURN adapters and
-  compatibility facades; H264 RTP packetization, depacketization and reorder
-  are delegated to `rivulet_rtp_h264`; SRT
-  framing/handshake/flow/TSBPD/congestion/RTT/ACK frequency is re-exported
-  from `rivulet_srt`; RTP/RTCP packets, extensions, feedback, TWCC/CCFB, RTX
-  and stateful controllers are re-exported from `rivulet_rtp`; WebRTC SDP
-  types/offer helpers, STUN, ICE-lite, TURN client/server, SRTP/SRTCP,
-  DTLS-SRTP and DTLS 1.2 record/handshake/crypto/state cores are re-exported
-  from `rivulet_sdp`, `rivulet_stun`, `rivulet_ice`, `rivulet_turn`,
-  `rivulet_srtp`, and `rivulet_dtls`; current DTLS 1.2
+  adapters, WebRTC transport/session composition and TURN ICMP/relay adapters.
+  The module imports canonical packages directly: H264 RTP packetization,
+  depacketization and reorder from `rivulet_rtp_h264`; SRT framing, handshake,
+  flow, TSBPD, congestion, RTT and ACK frequency from `rivulet_srt`; RTP/RTCP
+  packets, extensions, feedback, TWCC/CCFB, RTX and stateful controllers from
+  `rivulet_rtp`; WebRTC SDP types/offer helpers from `rivulet_sdp`; STUN from
+  `rivulet_stun`; ICE-lite from `rivulet_ice`; TURN client/server from
+  `rivulet_turn`; SRTP/SRTCP from `rivulet_srtp`; and DTLS-SRTP plus DTLS 1.2
+  cores from `rivulet_dtls`. SDP-to-DTLS fingerprint mapping remains a narrow
+  product adapter here; package APIs are not mirrored or re-exported. It
+  composes DTLS 1.2
   record/handshake framing, bounded
   fragment reassembly and
   hello/authentication/key-exchange body codecs, stateless cookie/hello

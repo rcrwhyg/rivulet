@@ -4,56 +4,12 @@ const errors = @import("errors.zig");
 const attributes = @import("attributes.zig");
 const framing = @import("framing.zig");
 const client_mod = @import("client.zig");
-const turn = struct {
-    pub const AllocationAddressError = client_mod.AllocationAddressError;
-    pub const ChannelBinding = client_mod.ChannelBinding;
-    pub const Permission = client_mod.Permission;
-    pub const TurnError = errors.TurnError;
-    pub const attribute_additional_address_family = attributes.attribute_additional_address_family;
-    pub const attribute_address_error_code = attributes.attribute_address_error_code;
-    pub const attribute_channel_number = attributes.attribute_channel_number;
-    pub const attribute_data = attributes.attribute_data;
-    pub const attribute_dont_fragment = attributes.attribute_dont_fragment;
-    pub const attribute_even_port = attributes.attribute_even_port;
-    pub const attribute_icmp = attributes.attribute_icmp;
-    pub const attribute_lifetime = attributes.attribute_lifetime;
-    pub const attribute_requested_address_family = attributes.attribute_requested_address_family;
-    pub const attribute_requested_transport = attributes.attribute_requested_transport;
-    pub const attribute_reservation_token = attributes.attribute_reservation_token;
-    pub const attribute_xor_peer_address = attributes.attribute_xor_peer_address;
-    pub const attribute_xor_relayed_address = attributes.attribute_xor_relayed_address;
-    pub const channel_lifetime_seconds = attributes.channel_lifetime_seconds;
-    pub const default_lifetime_seconds = attributes.default_lifetime_seconds;
-    pub const deriveLongTermCredentialKey = attributes.deriveLongTermCredentialKey;
-    pub const encodeAddressErrorCode = attributes.encodeAddressErrorCode;
-    pub const encodeChannelData = framing.encodeChannelData;
-    pub const encodeIcmp = attributes.encodeIcmp;
-    pub const encodeLifetime = attributes.encodeLifetime;
-    pub const max_channels_limit = attributes.max_channels_limit;
-    pub const max_nonce_length = attributes.max_nonce_length;
-    pub const max_password_length = attributes.max_password_length;
-    pub const max_permissions_limit = attributes.max_permissions_limit;
-    pub const max_realm_length = attributes.max_realm_length;
-    pub const max_software_length = attributes.max_software_length;
-    pub const max_username_length = attributes.max_username_length;
-    pub const maximum_lifetime_seconds = attributes.maximum_lifetime_seconds;
-    pub const parseAddressFamily = attributes.parseAddressFamily;
-    pub const parseChannelDataExact = framing.parseChannelDataExact;
-    pub const parseChannelNumber = attributes.parseChannelNumber;
-    pub const parseEvenPort = attributes.parseEvenPort;
-    pub const parseLifetime = attributes.parseLifetime;
-    pub const parseRequestedTransport = attributes.parseRequestedTransport;
-    pub const parseReservationToken = attributes.parseReservationToken;
-    pub const parseXorPeerAddress = attributes.parseXorPeerAddress;
-    pub const permission_lifetime_seconds = attributes.permission_lifetime_seconds;
-};
-
 /// Sans-I/O TURN UDP server policy core covering the RFC 8656 subset used by
 /// Rivulet: long-term credential challenges, allocation/refresh, IPv4/IPv6
 /// single and dual allocation, permissions, channels and relayed data
 /// routing. Sockets, port binding and event-loop timers remain adapter
 /// concerns.
-pub const TurnServerError = turn.TurnError;
+pub const TurnServerError = errors.TurnError;
 
 pub const max_credentials: usize = 64;
 pub const max_allocations_limit: usize = 1_024;
@@ -91,8 +47,8 @@ pub const Config = struct {
     ipv6_relay_address: ?stun.Address = null,
     relay_port_start: u16 = 49_152,
     relay_port_end: u16 = 65_535,
-    default_lifetime_seconds: u32 = turn.default_lifetime_seconds,
-    maximum_lifetime_seconds: u32 = turn.maximum_lifetime_seconds,
+    default_lifetime_seconds: u32 = attributes.default_lifetime_seconds,
+    maximum_lifetime_seconds: u32 = attributes.maximum_lifetime_seconds,
     maximum_allocations: usize = 64,
     maximum_allocations_per_user: usize = 16,
     maximum_permissions_per_allocation: usize = 64,
@@ -103,13 +59,13 @@ pub const Config = struct {
     supports_dont_fragment: bool = false,
 
     pub fn validate(self: *const Config) TurnServerError!void {
-        if (self.realm.len == 0 or self.realm.len > turn.max_realm_length) {
+        if (self.realm.len == 0 or self.realm.len > attributes.max_realm_length) {
             return error.InvalidConfig;
         }
-        if (self.nonce.len == 0 or self.nonce.len > turn.max_nonce_length) {
+        if (self.nonce.len == 0 or self.nonce.len > attributes.max_nonce_length) {
             return error.InvalidConfig;
         }
-        if (self.software.len == 0 or self.software.len > turn.max_software_length) {
+        if (self.software.len == 0 or self.software.len > attributes.max_software_length) {
             return error.InvalidConfig;
         }
         if (self.credentials.len == 0 or self.credentials.len > max_credentials) {
@@ -117,12 +73,12 @@ pub const Config = struct {
         }
         for (self.credentials, 0..) |credential, index| {
             if (credential.username.len == 0 or
-                credential.username.len > turn.max_username_length)
+                credential.username.len > attributes.max_username_length)
             {
                 return error.InvalidConfig;
             }
             if (credential.password.len == 0 or
-                credential.password.len > turn.max_password_length)
+                credential.password.len > attributes.max_password_length)
             {
                 return error.InvalidConfig;
             }
@@ -148,7 +104,7 @@ pub const Config = struct {
         }
         if (self.default_lifetime_seconds == 0 or
             self.default_lifetime_seconds > self.maximum_lifetime_seconds or
-            self.maximum_lifetime_seconds > turn.maximum_lifetime_seconds)
+            self.maximum_lifetime_seconds > attributes.maximum_lifetime_seconds)
         {
             return error.InvalidConfig;
         }
@@ -160,9 +116,9 @@ pub const Config = struct {
             return error.InvalidConfig;
         }
         if (self.maximum_permissions_per_allocation == 0 or
-            self.maximum_permissions_per_allocation > turn.max_permissions_limit or
+            self.maximum_permissions_per_allocation > attributes.max_permissions_limit or
             self.maximum_channels_per_allocation == 0 or
-            self.maximum_channels_per_allocation > turn.max_channels_limit)
+            self.maximum_channels_per_allocation > attributes.max_channels_limit)
         {
             return error.InvalidConfig;
         }
@@ -190,13 +146,13 @@ pub const Allocation = struct {
     transport: ClientTransport = .udp,
     credential_index: usize,
     relayed_address: stun.Endpoint,
-    address_error: ?turn.AllocationAddressError = null,
+    address_error: ?client_mod.AllocationAddressError = null,
     reservation_token: ?[8]u8 = null,
     lifetime_seconds: u32,
     expires_at_us: u64,
     last_allocate_transaction: [stun.transaction_id_length]u8,
-    permissions: std.ArrayListUnmanaged(turn.Permission) = .empty,
-    channels: std.ArrayListUnmanaged(turn.ChannelBinding) = .empty,
+    permissions: std.ArrayListUnmanaged(client_mod.Permission) = .empty,
+    channels: std.ArrayListUnmanaged(client_mod.ChannelBinding) = .empty,
 };
 
 pub const ExpiryOutcome = struct {
@@ -551,7 +507,7 @@ pub const TurnServer = struct {
             return .ignored;
         }
         if (self.channelForPeer(allocation, peer, now_us)) |channel| {
-            const wire = try turn.encodeChannelData(self.allocator, channel, payload);
+            const wire = try framing.encodeChannelData(self.allocator, channel, payload);
             return .{ .relay = .{
                 .destination = allocation.client,
                 .transport = allocation.transport,
@@ -565,8 +521,8 @@ pub const TurnServer = struct {
             self.nextIndicationTransactionId(),
         );
         defer builder.deinit();
-        try builder.addXorAddress(turn.attribute_xor_peer_address, peer);
-        try builder.addAttribute(turn.attribute_data, payload);
+        try builder.addXorAddress(attributes.attribute_xor_peer_address, peer);
+        try builder.addAttribute(attributes.attribute_data, payload);
         var key = self.deriveCredentialKey(allocation.credential_index);
         defer std.crypto.secureZero(u8, &key);
         try builder.addText(stun.attribute_software, self.config.software);
@@ -613,13 +569,13 @@ pub const TurnServer = struct {
             self.nextIndicationTransactionId(),
         );
         defer builder.deinit();
-        try builder.addXorAddress(turn.attribute_xor_peer_address, error_info.peer);
-        const icmp_value = turn.encodeIcmp(
+        try builder.addXorAddress(attributes.attribute_xor_peer_address, error_info.peer);
+        const icmp_value = attributes.encodeIcmp(
             error_info.icmp_type,
             error_info.code,
             error_data,
         );
-        try builder.addAttribute(turn.attribute_icmp, &icmp_value);
+        try builder.addAttribute(attributes.attribute_icmp, &icmp_value);
         var key = self.deriveCredentialKey(allocation.credential_index);
         defer std.crypto.secureZero(u8, &key);
         try builder.addText(stun.attribute_software, self.config.software);
@@ -663,13 +619,13 @@ pub const TurnServer = struct {
             );
         }
         const singular_attributes = [_]u16{
-            turn.attribute_requested_transport,
-            turn.attribute_lifetime,
-            turn.attribute_requested_address_family,
-            turn.attribute_additional_address_family,
-            turn.attribute_dont_fragment,
-            turn.attribute_even_port,
-            turn.attribute_reservation_token,
+            attributes.attribute_requested_transport,
+            attributes.attribute_lifetime,
+            attributes.attribute_requested_address_family,
+            attributes.attribute_additional_address_family,
+            attributes.attribute_dont_fragment,
+            attributes.attribute_even_port,
+            attributes.attribute_reservation_token,
         };
         for (singular_attributes) |attribute_type| {
             if (try hasDuplicate(message, attribute_type)) {
@@ -677,13 +633,13 @@ pub const TurnServer = struct {
             }
         }
         const transport_attribute = (try message.find(
-            turn.attribute_requested_transport,
+            attributes.attribute_requested_transport,
         )) orelse return self.errorResponse(message, error_code_bad_request, key);
-        _ = turn.parseRequestedTransport(transport_attribute.value) catch |err|
+        _ = attributes.parseRequestedTransport(transport_attribute.value) catch |err|
             return self.responseForParseError(message, key, err);
-        if (try message.find(turn.attribute_dont_fragment)) |attribute| {
+        if (try message.find(attributes.attribute_dont_fragment)) |attribute| {
             if (!self.config.supports_dont_fragment) {
-                const unknown = [_]u16{turn.attribute_dont_fragment};
+                const unknown = [_]u16{attributes.attribute_dont_fragment};
                 return self.buildErrorResponse(
                     message.transaction_id,
                     message.method,
@@ -699,13 +655,13 @@ pub const TurnServer = struct {
         }
 
         var requested_family: ?stun.AddressFamily = null;
-        if (try message.find(turn.attribute_requested_address_family)) |attribute| {
-            requested_family = turn.parseAddressFamily(attribute.value) catch |err|
+        if (try message.find(attributes.attribute_requested_address_family)) |attribute| {
+            requested_family = attributes.parseAddressFamily(attribute.value) catch |err|
                 return self.responseForParseError(message, key, err);
         }
         var additional_family: ?stun.AddressFamily = null;
-        if (try message.find(turn.attribute_additional_address_family)) |attribute| {
-            additional_family = turn.parseAddressFamily(attribute.value) catch |err|
+        if (try message.find(attributes.attribute_additional_address_family)) |attribute| {
+            additional_family = attributes.parseAddressFamily(attribute.value) catch |err|
                 return self.responseForParseError(message, key, err);
         }
         if (requested_family != null and additional_family != null) {
@@ -713,13 +669,13 @@ pub const TurnServer = struct {
         }
 
         var even_port_reserve: ?bool = null;
-        if (try message.find(turn.attribute_even_port)) |attribute| {
-            even_port_reserve = turn.parseEvenPort(attribute.value) catch |err|
+        if (try message.find(attributes.attribute_even_port)) |attribute| {
+            even_port_reserve = attributes.parseEvenPort(attribute.value) catch |err|
                 return self.responseForParseError(message, key, err);
         }
         var reservation_token: ?[8]u8 = null;
-        if (try message.find(turn.attribute_reservation_token)) |attribute| {
-            reservation_token = turn.parseReservationToken(attribute.value) catch |err|
+        if (try message.find(attributes.attribute_reservation_token)) |attribute| {
+            reservation_token = attributes.parseReservationToken(attribute.value) catch |err|
                 return self.responseForParseError(message, key, err);
         }
         if (reservation_token != null) {
@@ -783,7 +739,7 @@ pub const TurnServer = struct {
 
         var endpoints: [2]stun.Endpoint = undefined;
         var endpoint_count: usize = 0;
-        var address_error: ?turn.AllocationAddressError = null;
+        var address_error: ?client_mod.AllocationAddressError = null;
         var pending_reservation: ?Reservation = null;
         if (forced_endpoint) |endpoint| {
             endpoints[0] = endpoint;
@@ -939,8 +895,8 @@ pub const TurnServer = struct {
         key: *const [16]u8,
         now_us: u64,
     ) TurnServerError![]u8 {
-        if ((try hasDuplicate(message, turn.attribute_lifetime)) or
-            (try hasDuplicate(message, turn.attribute_requested_address_family)))
+        if ((try hasDuplicate(message, attributes.attribute_lifetime)) or
+            (try hasDuplicate(message, attributes.attribute_requested_address_family)))
         {
             return self.errorResponse(message, error_code_bad_request, key);
         }
@@ -954,8 +910,8 @@ pub const TurnServer = struct {
         const lifetime = self.desiredLifetime(message, true) catch |err|
             return self.responseForParseError(message, key, err);
         var requested_family: ?stun.AddressFamily = null;
-        if (try message.find(turn.attribute_requested_address_family)) |attribute| {
-            requested_family = turn.parseAddressFamily(attribute.value) catch |err|
+        if (try message.find(attributes.attribute_requested_address_family)) |attribute| {
+            requested_family = attributes.parseAddressFamily(attribute.value) catch |err|
                 return self.responseForParseError(message, key, err);
         }
         if (requested_family) |family| {
@@ -990,8 +946,8 @@ pub const TurnServer = struct {
             message.transaction_id,
         );
         defer builder.deinit();
-        const lifetime_value = turn.encodeLifetime(lifetime);
-        try builder.addAttribute(turn.attribute_lifetime, &lifetime_value);
+        const lifetime_value = attributes.encodeLifetime(lifetime);
+        try builder.addAttribute(attributes.attribute_lifetime, &lifetime_value);
         return self.finishResponse(&builder, key);
     }
 
@@ -1014,8 +970,8 @@ pub const TurnServer = struct {
         var peer_count: usize = 0;
         var iterator = message.attributes();
         while (try iterator.next()) |attribute| {
-            if (attribute.type != turn.attribute_xor_peer_address) continue;
-            const endpoint = turn.parseXorPeerAddress(
+            if (attribute.type != attributes.attribute_xor_peer_address) continue;
+            const endpoint = attributes.parseXorPeerAddress(
                 attribute.value,
                 message.transaction_id,
             ) catch |err| return self.responseForParseError(message, key, err);
@@ -1079,7 +1035,7 @@ pub const TurnServer = struct {
                 new_permissions[1],
             );
         }
-        const expires_at_us = addSeconds(now_us, turn.permission_lifetime_seconds);
+        const expires_at_us = addSeconds(now_us, attributes.permission_lifetime_seconds);
         for (peer_addresses[0..peer_count]) |address| {
             const index = self.findAllocationIndex(
                 client,
@@ -1112,8 +1068,8 @@ pub const TurnServer = struct {
         key: *const [16]u8,
         now_us: u64,
     ) TurnServerError![]u8 {
-        if ((try hasDuplicate(message, turn.attribute_channel_number)) or
-            (try hasDuplicate(message, turn.attribute_xor_peer_address)))
+        if ((try hasDuplicate(message, attributes.attribute_channel_number)) or
+            (try hasDuplicate(message, attributes.attribute_xor_peer_address)))
         {
             return self.errorResponse(message, error_code_bad_request, key);
         }
@@ -1125,14 +1081,14 @@ pub const TurnServer = struct {
             );
         }
         const channel_attribute = (try message.find(
-            turn.attribute_channel_number,
+            attributes.attribute_channel_number,
         )) orelse return self.errorResponse(message, error_code_bad_request, key);
         const peer_attribute = (try message.find(
-            turn.attribute_xor_peer_address,
+            attributes.attribute_xor_peer_address,
         )) orelse return self.errorResponse(message, error_code_bad_request, key);
-        const channel = turn.parseChannelNumber(channel_attribute.value) catch |err|
+        const channel = attributes.parseChannelNumber(channel_attribute.value) catch |err|
             return self.responseForParseError(message, key, err);
-        const peer = turn.parseXorPeerAddress(
+        const peer = attributes.parseXorPeerAddress(
             peer_attribute.value,
             message.transaction_id,
         ) catch |err| return self.responseForParseError(message, key, err);
@@ -1191,12 +1147,12 @@ pub const TurnServer = struct {
             target,
             channel,
             peer,
-            addSeconds(now_us, turn.channel_lifetime_seconds),
+            addSeconds(now_us, attributes.channel_lifetime_seconds),
         );
         try self.upsertPermission(
             target,
             peer.address,
-            addSeconds(now_us, turn.permission_lifetime_seconds),
+            addSeconds(now_us, attributes.permission_lifetime_seconds),
         );
 
         var builder = try stun.Builder.init(
@@ -1216,18 +1172,18 @@ pub const TurnServer = struct {
         transport: ClientTransport,
         now_us: u64,
     ) TurnServerError!ClientOutcome {
-        if ((try message.count(turn.attribute_xor_peer_address)) != 1 or
-            (try message.count(turn.attribute_data)) != 1 or
-            (try message.count(turn.attribute_dont_fragment)) > 1)
+        if ((try message.count(attributes.attribute_xor_peer_address)) != 1 or
+            (try message.count(attributes.attribute_data)) != 1 or
+            (try message.count(attributes.attribute_dont_fragment)) > 1)
         {
             return .ignored;
         }
         const peer_attribute = (try message.find(
-            turn.attribute_xor_peer_address,
+            attributes.attribute_xor_peer_address,
         )) orelse return .ignored;
-        const data_attribute = (try message.find(turn.attribute_data)) orelse
+        const data_attribute = (try message.find(attributes.attribute_data)) orelse
             return .ignored;
-        const peer = turn.parseXorPeerAddress(
+        const peer = attributes.parseXorPeerAddress(
             peer_attribute.value,
             message.transaction_id,
         ) catch |err| switch (err) {
@@ -1235,7 +1191,7 @@ pub const TurnServer = struct {
             else => return .ignored,
         };
         var dont_fragment = false;
-        if (try message.find(turn.attribute_dont_fragment)) |attribute| {
+        if (try message.find(attributes.attribute_dont_fragment)) |attribute| {
             if (!self.config.supports_dont_fragment) return .ignored;
             if (attribute.value.len != 0) return .ignored;
             dont_fragment = true;
@@ -1273,7 +1229,7 @@ pub const TurnServer = struct {
         transport: ClientTransport,
         now_us: u64,
     ) TurnServerError!ClientOutcome {
-        const parsed = turn.parseChannelDataExact(input) catch |err| switch (err) {
+        const parsed = framing.parseChannelDataExact(input) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             else => return .ignored,
         };
@@ -1305,7 +1261,7 @@ pub const TurnServer = struct {
         var endpoints: [2]stun.Endpoint = undefined;
         var endpoint_count: usize = 0;
         var lifetime: u32 = self.config.maximum_lifetime_seconds;
-        var address_error: ?turn.AllocationAddressError = null;
+        var address_error: ?client_mod.AllocationAddressError = null;
         var reservation_token: ?[8]u8 = null;
         for (self.allocations.items) |allocation| {
             if (!endpointsEqual(allocation.client, client) or
@@ -1361,7 +1317,7 @@ pub const TurnServer = struct {
         client: stun.Endpoint,
         endpoints: []const stun.Endpoint,
         lifetime: u32,
-        address_error: ?turn.AllocationAddressError,
+        address_error: ?client_mod.AllocationAddressError,
         reservation_token: ?[8]u8,
         key: *const [16]u8,
     ) TurnServerError![]u8 {
@@ -1373,23 +1329,23 @@ pub const TurnServer = struct {
         );
         defer builder.deinit();
         for (endpoints) |endpoint| {
-            try builder.addXorAddress(turn.attribute_xor_relayed_address, endpoint);
+            try builder.addXorAddress(attributes.attribute_xor_relayed_address, endpoint);
         }
         if (address_error) |error_info| {
-            const error_value = try turn.encodeAddressErrorCode(
+            const error_value = try attributes.encodeAddressErrorCode(
                 self.allocator,
                 error_info.family,
                 error_info.code,
                 reasonForCode(error_info.code),
             );
             defer self.allocator.free(error_value);
-            try builder.addAttribute(turn.attribute_address_error_code, error_value);
+            try builder.addAttribute(attributes.attribute_address_error_code, error_value);
         }
         if (reservation_token) |token| {
-            try builder.addAttribute(turn.attribute_reservation_token, &token);
+            try builder.addAttribute(attributes.attribute_reservation_token, &token);
         }
-        const lifetime_value = turn.encodeLifetime(lifetime);
-        try builder.addAttribute(turn.attribute_lifetime, &lifetime_value);
+        const lifetime_value = attributes.encodeLifetime(lifetime);
+        try builder.addAttribute(attributes.attribute_lifetime, &lifetime_value);
         try builder.addXorAddress(stun.attribute_xor_mapped_address, client);
         return self.finishResponse(&builder, key);
     }
@@ -1539,7 +1495,7 @@ pub const TurnServer = struct {
 
     fn deriveCredentialKey(self: *const TurnServer, index: usize) [16]u8 {
         const credential = self.config.credentials[index];
-        return turn.deriveLongTermCredentialKey(
+        return attributes.deriveLongTermCredentialKey(
             credential.username,
             self.config.realm,
             credential.password,
@@ -1551,9 +1507,9 @@ pub const TurnServer = struct {
         message: *const stun.Message,
         allow_zero: bool,
     ) TurnServerError!u32 {
-        const attribute = (try message.find(turn.attribute_lifetime)) orelse
+        const attribute = (try message.find(attributes.attribute_lifetime)) orelse
             return self.config.default_lifetime_seconds;
-        const requested = try turn.parseLifetime(attribute.value);
+        const requested = try attributes.parseLifetime(attribute.value);
         if (requested == 0) {
             return if (allow_zero) 0 else self.config.default_lifetime_seconds;
         }
@@ -1941,19 +1897,19 @@ fn isKnownRequiredAttribute(attribute_type: u16) bool {
         stun.attribute_message_integrity,
         stun.attribute_error_code,
         stun.attribute_unknown_attributes,
-        turn.attribute_channel_number,
-        turn.attribute_lifetime,
-        turn.attribute_xor_peer_address,
-        turn.attribute_data,
+        attributes.attribute_channel_number,
+        attributes.attribute_lifetime,
+        attributes.attribute_xor_peer_address,
+        attributes.attribute_data,
         stun.attribute_realm,
         stun.attribute_nonce,
-        turn.attribute_xor_relayed_address,
-        turn.attribute_requested_address_family,
-        turn.attribute_even_port,
-        turn.attribute_requested_transport,
-        turn.attribute_dont_fragment,
+        attributes.attribute_xor_relayed_address,
+        attributes.attribute_requested_address_family,
+        attributes.attribute_even_port,
+        attributes.attribute_requested_transport,
+        attributes.attribute_dont_fragment,
         stun.attribute_xor_mapped_address,
-        turn.attribute_reservation_token,
+        attributes.attribute_reservation_token,
         => true,
         else => false,
     };

@@ -4,6 +4,11 @@ const media = @import("rivulet-media");
 const registry_mod = @import("registry.zig");
 const session_mod = @import("webrtc_session.zig");
 const crypto = @import("rivulet-crypto-transport");
+const stun = @import("rivulet_stun");
+const rivulet_sdp = @import("rivulet_sdp");
+const rivulet_dtls = @import("rivulet_dtls");
+const rivulet_srtp = @import("rivulet_srtp");
+const rivulet_rtp = @import("rivulet_rtp");
 
 pub const Error = core.Error || error{
     NotConsumer,
@@ -124,7 +129,7 @@ pub const WebRtcSubscriberBridge = struct {
 
     pub fn takeRemoteKeyframeRequest(
         self: *WebRtcSubscriberBridge,
-    ) ?crypto.webrtc_keyframe.Kind {
+    ) ?rivulet_rtp.keyframe.Kind {
         return self.session.takeRemoteKeyframeRequest();
     }
 
@@ -255,8 +260,8 @@ fn protectedBytes(frame: crypto.webrtc_session.ProtectedFrame) usize {
     return total;
 }
 
-fn fingerprint(seed: u8) crypto.webrtc_sdp.Fingerprint {
-    var value: crypto.webrtc_sdp.Fingerprint = .{ .bytes = undefined };
+fn fingerprint(seed: u8) rivulet_sdp.Fingerprint {
+    var value: rivulet_sdp.Fingerprint = .{ .bytes = undefined };
     for (&value.bytes, 0..) |*byte, index| byte.* = seed +% @as(u8, @intCast(index));
     return value;
 }
@@ -276,8 +281,8 @@ const offer_sdp = "v=0\r\n" ++
     "a=rtcp-mux\r\n" ++
     "a=rtpmap:96 H264/90000\r\n";
 
-fn testTransaction(value: u8) [crypto.webrtc_stun.transaction_id_length]u8 {
-    var transaction: [crypto.webrtc_stun.transaction_id_length]u8 = @splat(value);
+fn testTransaction(value: u8) [stun.transaction_id_length]u8 {
+    var transaction: [stun.transaction_id_length]u8 = @splat(value);
     transaction[0] = value;
     transaction[11] = value +% 1;
     return transaction;
@@ -311,7 +316,7 @@ test "WebRTC subscriber bridge protects and queues media frames" {
             .remote_ssrc = 0x1234_5678,
         },
     };
-    var exported = try crypto.webrtc_dtls_srtp.createExportedKeyingMaterial(
+    var exported = try rivulet_dtls.dtls_srtp.createExportedKeyingMaterial(
         allocator,
         .aes_128_gcm,
     );
@@ -351,24 +356,24 @@ test "WebRTC subscriber bridge protects and queues media frames" {
     defer session.deinit();
     var answer = try session.handleOffer(allocator, offer_sdp, 2);
     defer answer.deinit(allocator);
-    var builder = try crypto.webrtc_stun.Builder.init(
+    var builder = try stun.Builder.init(
         allocator,
         .request,
         .binding,
         testTransaction(1),
     );
     defer builder.deinit();
-    try builder.addText(crypto.webrtc_stun.attribute_username, "localufrag:remoteufrag");
+    try builder.addText(stun.attribute_username, "localufrag:remoteufrag");
     var priority: [4]u8 = undefined;
     std.mem.writeInt(u32, &priority, 1234567, .big);
-    try builder.addAttribute(crypto.webrtc_stun.attribute_priority, &priority);
+    try builder.addAttribute(stun.attribute_priority, &priority);
     var tie_breaker: [8]u8 = undefined;
     std.mem.writeInt(u64, &tie_breaker, 0x1234_5678_9abc_def0, .big);
     try builder.addAttribute(
-        crypto.webrtc_stun.attribute_ice_controlling,
+        stun.attribute_ice_controlling,
         &tie_breaker,
     );
-    try builder.addAttribute(crypto.webrtc_stun.attribute_use_candidate, &.{});
+    try builder.addAttribute(stun.attribute_use_candidate, &.{});
     try builder.addMessageIntegrity("localicepassword");
     try builder.addFingerprint();
     const request = try builder.finish();
@@ -410,14 +415,14 @@ test "WebRTC subscriber bridge protects and queues media frames" {
     defer outbound.deinit(allocator);
     try std.testing.expectEqual(@as(usize, 1), outbound.packets.len);
     const wire = outbound.packets[0];
-    var peer_receive = try crypto.webrtc_srtp.SrtpRtpContext.init(
+    var peer_receive = try rivulet_srtp.SrtpRtpContext.init(
         allocator,
         session.media.sessionKeys().?.srtp_send,
     );
     defer peer_receive.deinit();
     const plain = try peer_receive.unprotectRtpDatagram(allocator, wire);
     defer allocator.free(plain);
-    const packet = try @import("rivulet-protocols").rtsp.rtp.parse(plain);
+    const packet = try rivulet_rtp.parse(plain);
     try std.testing.expectEqual(@as(u16, 0), packet.sequence);
     try std.testing.expectEqual(@as(u32, 45_000), packet.timestamp);
     try std.testing.expectEqualStrings("media", packet.payload);
@@ -474,7 +479,7 @@ test "WebRTC subscriber bridge replays cached GOP and gates source restarts" {
             .remote_ssrc = 0x1234_5678,
         },
     };
-    var exported = try crypto.webrtc_dtls_srtp.createExportedKeyingMaterial(
+    var exported = try rivulet_dtls.dtls_srtp.createExportedKeyingMaterial(
         allocator,
         .aes_128_gcm,
     );
@@ -514,24 +519,24 @@ test "WebRTC subscriber bridge replays cached GOP and gates source restarts" {
     defer session.deinit();
     var answer = try session.handleOffer(allocator, offer_sdp, 2);
     defer answer.deinit(allocator);
-    var builder = try crypto.webrtc_stun.Builder.init(
+    var builder = try stun.Builder.init(
         allocator,
         .request,
         .binding,
         testTransaction(2),
     );
     defer builder.deinit();
-    try builder.addText(crypto.webrtc_stun.attribute_username, "localufrag:remoteufrag");
+    try builder.addText(stun.attribute_username, "localufrag:remoteufrag");
     var priority: [4]u8 = undefined;
     std.mem.writeInt(u32, &priority, 1234567, .big);
-    try builder.addAttribute(crypto.webrtc_stun.attribute_priority, &priority);
+    try builder.addAttribute(stun.attribute_priority, &priority);
     var tie_breaker: [8]u8 = undefined;
     std.mem.writeInt(u64, &tie_breaker, 0x1234_5678_9abc_def0, .big);
     try builder.addAttribute(
-        crypto.webrtc_stun.attribute_ice_controlling,
+        stun.attribute_ice_controlling,
         &tie_breaker,
     );
-    try builder.addAttribute(crypto.webrtc_stun.attribute_use_candidate, &.{});
+    try builder.addAttribute(stun.attribute_use_candidate, &.{});
     try builder.addMessageIntegrity("localicepassword");
     try builder.addFingerprint();
     const request = try builder.finish();
@@ -582,7 +587,7 @@ test "WebRTC subscriber bridge replays cached GOP and gates source restarts" {
     try std.testing.expect(!bridge.awaitingKeyframe());
     try std.testing.expectEqual(@as(usize, 2), bridge.queuedFrames());
 
-    var peer_receive = try crypto.webrtc_srtp.SrtpRtpContext.init(
+    var peer_receive = try rivulet_srtp.SrtpRtpContext.init(
         allocator,
         session.media.sessionKeys().?.srtp_send,
     );
@@ -596,7 +601,7 @@ test "WebRTC subscriber bridge replays cached GOP and gates source restarts" {
         first.packets[0],
     );
     defer allocator.free(plain_first);
-    const parsed_first = try @import("rivulet-protocols").rtsp.rtp.parse(plain_first);
+    const parsed_first = try rivulet_rtp.parse(plain_first);
     try std.testing.expectEqual(@as(u16, 0), parsed_first.sequence);
     try std.testing.expectEqual(@as(u32, 90_000), parsed_first.timestamp);
     try std.testing.expectEqualSlices(u8, &.{ 0x65, 0xaa, 0xbb }, parsed_first.payload);
@@ -605,7 +610,7 @@ test "WebRTC subscriber bridge replays cached GOP and gates source restarts" {
         second.packets[0],
     );
     defer allocator.free(plain_second);
-    const parsed_second = try @import("rivulet-protocols").rtsp.rtp.parse(plain_second);
+    const parsed_second = try rivulet_rtp.parse(plain_second);
     try std.testing.expectEqual(@as(u16, 1), parsed_second.sequence);
     try std.testing.expectEqual(@as(u32, 93_000), parsed_second.timestamp);
     try std.testing.expectEqualSlices(u8, &.{ 0x41, 0xaa, 0xbb }, parsed_second.payload);

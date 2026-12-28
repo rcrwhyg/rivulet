@@ -40,6 +40,39 @@ pub const FragmentedAccessUnit = struct {
     }
 };
 
+/// Detects an H.264 IDR NAL unit in an Annex B access unit. This is structural
+/// wire classification only; NAL payloads are never decoded.
+pub fn isKeyframe(input: []const u8) bool {
+    var index: usize = 0;
+    while (index < input.len) {
+        const long_start_code = std.mem.startsWith(
+            u8,
+            input[index..],
+            &.{ 0x00, 0x00, 0x00, 0x01 },
+        );
+        const short_start_code = std.mem.startsWith(
+            u8,
+            input[index..],
+            &.{ 0x00, 0x00, 0x01 },
+        );
+        const header_length: usize = if (long_start_code)
+            4
+        else if (short_start_code)
+            3
+        else
+            0;
+        if (header_length == 0) {
+            index += 1;
+            continue;
+        }
+        const nalu_index = index + header_length;
+        if (nalu_index >= input.len) return false;
+        if ((input[nalu_index] & 0x1f) == 5) return true;
+        index = nalu_index;
+    }
+    return false;
+}
+
 /// Splits one Annex B or bare-NAL H264 access unit into RTP payload buffers.
 /// Callers attach RTP headers, extensions and markers through their transport.
 pub fn fragmentAccessUnit(
@@ -552,6 +585,19 @@ fn collectNalUnits(
         cursor = next.?.index + next.?.length;
     }
     return units.toOwnedSlice(allocator);
+}
+
+test "isKeyframe classifies Annex B IDR NAL units without decoding" {
+    const aud_idr = &[_]u8{
+        0x00, 0x00, 0x00, 0x01, 0x09, 0x10,
+        0x00, 0x00, 0x01, 0x67, 0x42, 0x00,
+        0x00, 0x01, 0x68, 0xce, 0x00, 0x00,
+        0x01, 0x65, 0x88, 0x84,
+    };
+    try std.testing.expect(isKeyframe(aud_idr));
+    try std.testing.expect(!isKeyframe(&.{ 0x00, 0x00, 0x01, 0x41, 0x9a }));
+    try std.testing.expect(!isKeyframe(&.{ 0x00, 0x00, 0x01 }));
+    try std.testing.expect(!isKeyframe(&.{ 0x00, 0x00 }));
 }
 
 test "fragmentAccessUnit emits single NAL and FU-A payloads" {

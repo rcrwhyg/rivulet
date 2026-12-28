@@ -1,7 +1,7 @@
 const std = @import("std");
-const stun = @import("webrtc_stun.zig");
-const turn = @import("webrtc_turn.zig");
-const turn_server = @import("webrtc_turn_server.zig");
+const stun = @import("rivulet_stun");
+const turn = @import("rivulet_turn");
+const turn_server = @import("rivulet_turn").server;
 
 const seed = 0x5455524E;
 
@@ -51,7 +51,7 @@ test "TURN client survives deterministic malformed datagrams" {
         .address = .{ .ipv4 = .{ 192, 0, 2, 10 } },
         .port = 3478,
     };
-    var client = try turn.TurnClient.init(allocator, .{
+    var client = try turn.client.TurnClient.init(allocator, .{
         .server = server,
         .username = "user",
         .password = "pass",
@@ -60,7 +60,7 @@ test "TURN client survives deterministic malformed datagrams" {
     });
     defer client.deinit();
 
-    const key = turn.deriveLongTermCredentialKey("user", "realm", "pass");
+    const key = turn.attributes.deriveLongTermCredentialKey("user", "realm", "pass");
     var builder = try stun.Builder.init(
         allocator,
         .indication,
@@ -70,16 +70,16 @@ test "TURN client survives deterministic malformed datagrams" {
         },
     );
     defer builder.deinit();
-    try builder.addXorAddress(turn.attribute_xor_peer_address, .{
+    try builder.addXorAddress(turn.attributes.attribute_xor_peer_address, .{
         .address = .{ .ipv4 = .{ 198, 51, 100, 7 } },
         .port = 50_000,
     });
-    try builder.addAttribute(turn.attribute_data, "relay payload");
+    try builder.addAttribute(turn.attributes.attribute_data, "relay payload");
     try builder.addMessageIntegrity(&key);
     try builder.addFingerprint();
     const indication = try builder.finish();
     defer allocator.free(indication);
-    const channel_data = try turn.encodeChannelData(allocator, 0x4001, "channel payload");
+    const channel_data = try turn.framing.encodeChannelData(allocator, 0x4001, "channel payload");
     defer allocator.free(channel_data);
     var icmp_builder = try stun.Builder.init(
         allocator,
@@ -88,12 +88,12 @@ test "TURN client survives deterministic malformed datagrams" {
         [_]u8{ 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 },
     );
     defer icmp_builder.deinit();
-    try icmp_builder.addXorAddress(turn.attribute_xor_peer_address, .{
+    try icmp_builder.addXorAddress(turn.attributes.attribute_xor_peer_address, .{
         .address = .{ .ipv4 = .{ 198, 51, 100, 7 } },
         .port = 50_000,
     });
-    const icmp_value = turn.encodeIcmp(3, 4, .{ 0, 0, 5, 0 });
-    try icmp_builder.addAttribute(turn.attribute_icmp, &icmp_value);
+    const icmp_value = turn.attributes.encodeIcmp(3, 4, .{ 0, 0, 5, 0 });
+    try icmp_builder.addAttribute(turn.attributes.attribute_icmp, &icmp_value);
     try icmp_builder.addMessageIntegrity(&key);
     try icmp_builder.addFingerprint();
     const icmp_indication = try icmp_builder.finish();
@@ -120,19 +120,19 @@ test "TURN client survives deterministic malformed datagrams" {
         dual_transaction,
     );
     defer dual_builder.deinit();
-    try dual_builder.addXorAddress(turn.attribute_xor_relayed_address, .{
+    try dual_builder.addXorAddress(turn.attributes.attribute_xor_relayed_address, .{
         .address = .{ .ipv4 = .{ 192, 0, 2, 10 } },
         .port = 49_152,
     });
-    try dual_builder.addXorAddress(turn.attribute_xor_relayed_address, .{
+    try dual_builder.addXorAddress(turn.attributes.attribute_xor_relayed_address, .{
         .address = .{ .ipv6 = .{
             0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00,
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10,
         } },
         .port = 49_153,
     });
-    const lifetime_value = turn.encodeLifetime(600);
-    try dual_builder.addAttribute(turn.attribute_lifetime, &lifetime_value);
+    const lifetime_value = turn.attributes.encodeLifetime(600);
+    try dual_builder.addAttribute(turn.attributes.attribute_lifetime, &lifetime_value);
     try dual_builder.addMessageIntegrity(&key);
     try dual_builder.addFingerprint();
     const dual_response = try dual_builder.finish();
@@ -141,7 +141,7 @@ test "TURN client survives deterministic malformed datagrams" {
     const dual_corpus = try mutations(allocator, dual_response, 96);
     defer freeMutations(allocator, dual_corpus);
     for (dual_corpus) |payload| {
-        var dual_client = try turn.TurnClient.init(allocator, .{
+        var dual_client = try turn.client.TurnClient.init(allocator, .{
             .server = server,
             .username = "user",
             .password = "pass",
@@ -188,7 +188,7 @@ test "TURN server survives deterministic malformed Allocate datagrams" {
     const transaction_id: [stun.transaction_id_length]u8 = .{
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
     };
-    const key = turn.deriveLongTermCredentialKey("user", "realm", "pass");
+    const key = turn.attributes.deriveLongTermCredentialKey("user", "realm", "pass");
     var builder = try stun.Builder.init(
         allocator,
         .request,
@@ -196,11 +196,11 @@ test "TURN server survives deterministic malformed Allocate datagrams" {
         transaction_id,
     );
     defer builder.deinit();
-    const transport_value = turn.encodeRequestedTransport(.udp);
-    try builder.addAttribute(turn.attribute_requested_transport, &transport_value);
-    const family_value = turn.encodeAddressFamily(.ipv6);
+    const transport_value = turn.attributes.encodeRequestedTransport(.udp);
+    try builder.addAttribute(turn.attributes.attribute_requested_transport, &transport_value);
+    const family_value = turn.attributes.encodeAddressFamily(.ipv6);
     try builder.addAttribute(
-        turn.attribute_additional_address_family,
+        turn.attributes.attribute_additional_address_family,
         &family_value,
     );
     try builder.addText(stun.attribute_username, "user");

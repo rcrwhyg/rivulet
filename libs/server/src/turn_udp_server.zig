@@ -3,10 +3,10 @@ const builtin = @import("builtin");
 const core = @import("rivulet-core");
 const net = @import("rivulet-net");
 const crypto = @import("rivulet-crypto-transport");
-const stun = crypto.webrtc_stun;
-const turn = crypto.webrtc_turn;
+const stun = @import("rivulet_stun");
+const turn = @import("rivulet_turn");
 const turn_icmp = crypto.webrtc_turn_icmp;
-const turn_server = crypto.webrtc_turn_server;
+const turn_server = @import("rivulet_turn").server;
 const turn_udp_client = @import("turn_udp_client.zig");
 
 pub const Address = net.Address;
@@ -14,7 +14,7 @@ pub const Error = turn_server.TurnServerError;
 
 pub const maximum_relay_pool_sockets: usize = 256;
 pub const maximum_tcp_connections: usize = 64;
-pub const maximum_tcp_message_size: usize = turn.maximum_tcp_frame_length;
+pub const maximum_tcp_message_size: usize = turn.attributes.maximum_tcp_frame_length;
 pub const raw_icmp_supported = builtin.target.os.tag == .linux or
     builtin.target.os.tag.isDarwin();
 const maximum_datagram_size_limit: usize = 65_535;
@@ -502,7 +502,7 @@ pub const TurnUdpServer = struct {
         };
         connection.read_used += count;
         while (connection.read_used >= 4) {
-            const header = turn.parseTcpFrameHeader(
+            const header = turn.framing.parseTcpFrameHeader(
                 connection.read_buffer[0..connection.read_used],
             ) catch |err| switch (err) {
                 error.Truncated => break,
@@ -1459,7 +1459,7 @@ fn readTestTcpFrame(
 ) ![]const u8 {
     var used: usize = 0;
     while (used < buffer.len) {
-        const header = turn.parseTcpFrameHeader(buffer[0..used]) catch |err| switch (err) {
+        const header = turn.framing.parseTcpFrameHeader(buffer[0..used]) catch |err| switch (err) {
             error.Truncated => {
                 const count = try session.readSome(io, buffer[used..]);
                 used += count;
@@ -1482,12 +1482,12 @@ fn tcpRoundTrip(
     io: std.Io,
     server: *TurnUdpServer,
     session: *net.TcpSession,
-    client: *turn.TurnClient,
+    client: *turn.client.TurnClient,
     server_endpoint: stun.Endpoint,
     request: []const u8,
     now_us: u64,
     response_buffer: []u8,
-) !turn.IncomingOutcome {
+) !turn.client.IncomingOutcome {
     _ = allocator;
     try session.writeAll(io, request);
     _ = try server.receiveAndDispatchTcp(0, now_us);
@@ -1530,7 +1530,7 @@ test "TURN TCP server dispatches STUN and ChannelData over loopback" {
         try server.fillPollDescriptors(&poll_descriptors),
     );
 
-    var client = try turn.TurnClient.init(allocator, .{
+    var client = try turn.client.TurnClient.init(allocator, .{
         .server = tcp_endpoint,
         .username = "user",
         .password = "pass",
@@ -1690,8 +1690,8 @@ test "TURN TCP server dispatches STUN and ChannelData over loopback" {
     );
     try std.testing.expect(incoming == .channel_data);
     try std.testing.expectEqualStrings("peer channel", incoming.channel_data.data);
-    try std.testing.expectEqual(turn.TcpFrameKind.channel_data, blk: {
-        const header = try turn.parseTcpFrameHeader(channel_response);
+    try std.testing.expectEqual(turn.framing.TcpFrameKind.channel_data, blk: {
+        const header = try turn.framing.parseTcpFrameHeader(channel_response);
         break :blk header.kind;
     });
 

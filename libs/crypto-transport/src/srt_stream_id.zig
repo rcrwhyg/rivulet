@@ -2,29 +2,6 @@ const std = @import("std");
 const media = @import("rivulet-media");
 const framing_pkg = @import("rivulet_srt").framing;
 
-pub const SrtError = framing_pkg.SrtError;
-pub const header_length = framing_pkg.header_length;
-pub const max_mtu = framing_pkg.max_mtu;
-pub const max_payload = framing_pkg.max_payload;
-pub const max_stream_id = framing_pkg.max_stream_id;
-pub const max_stream_component = framing_pkg.max_stream_component;
-pub const sequence_modulus = framing_pkg.sequence_modulus;
-pub const sequence_mask = framing_pkg.sequence_mask;
-pub const message_mask = framing_pkg.message_mask;
-
-pub const ControlType = framing_pkg.ControlType;
-pub const PacketPosition = framing_pkg.PacketPosition;
-pub const Encryption = framing_pkg.Encryption;
-pub const DataPacket = framing_pkg.DataPacket;
-pub const ControlPacket = framing_pkg.ControlPacket;
-pub const Packet = framing_pkg.Packet;
-pub const Prefix = framing_pkg.Prefix;
-
-pub const encodeData = framing_pkg.encodeData;
-pub const encodeControl = framing_pkg.encodeControl;
-pub const parseExact = framing_pkg.parseExact;
-pub const parsePrefix = framing_pkg.parsePrefix;
-
 pub const StreamRole = enum(u8) {
     publisher,
     subscriber,
@@ -37,8 +14,8 @@ pub const ParsedStreamId = struct {
 
 /// Parses Rivulet's SRT mapping:
 /// `rivulet/{tenant}/{namespace}/{stream_id}?role=publisher`.
-pub fn parseStreamId(input: []const u8) SrtError!ParsedStreamId {
-    if (input.len == 0 or input.len > max_stream_id) {
+pub fn parseStreamId(input: []const u8) framing_pkg.SrtError!ParsedStreamId {
+    if (input.len == 0 or input.len > framing_pkg.max_stream_id) {
         return error.InvalidStreamId;
     }
     var path_query = std.mem.splitScalar(u8, input, '?');
@@ -86,7 +63,7 @@ pub fn formatStreamId(
     allocator: std.mem.Allocator,
     key: media.StreamKey,
     role: StreamRole,
-) (SrtError || std.mem.Allocator.Error)![]u8 {
+) (framing_pkg.SrtError || std.mem.Allocator.Error)![]u8 {
     try validateComponent(key.tenant);
     try validateComponent(key.namespace);
     try validateComponent(key.stream_id);
@@ -104,13 +81,13 @@ pub fn formatStreamId(
     };
 }
 
-fn parseComponent(component: []const u8) SrtError![]const u8 {
+fn parseComponent(component: []const u8) framing_pkg.SrtError![]const u8 {
     try validateComponent(component);
     return component;
 }
 
-fn validateComponent(component: []const u8) SrtError!void {
-    if (component.len == 0 or component.len > max_stream_component) {
+fn validateComponent(component: []const u8) framing_pkg.SrtError!void {
+    if (component.len == 0 or component.len > framing_pkg.max_stream_component) {
         return error.InvalidStreamId;
     }
     for (component) |byte| {

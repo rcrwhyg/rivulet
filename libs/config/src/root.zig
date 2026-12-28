@@ -1,5 +1,4 @@
 const std = @import("std");
-const core = @import("rivulet-core");
 
 pub const version = "0.2.0";
 pub const schema_version = 1;

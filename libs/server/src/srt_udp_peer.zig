@@ -4,6 +4,7 @@ const media = @import("rivulet-media");
 const net = @import("rivulet-net");
 const crypto = @import("rivulet-crypto-transport");
 const session_mod = @import("srt_media_session.zig");
+const rivulet_srt = @import("rivulet_srt");
 
 pub const Address = net.Address;
 
@@ -68,7 +69,7 @@ pub const SrtUdpPeerAdapter = struct {
         self: *SrtUdpPeerAdapter,
         maximum_bytes: usize,
     ) error{InvalidArgument}!void {
-        if (maximum_bytes < crypto.srt.max_mtu or
+        if (maximum_bytes < rivulet_srt.framing.max_mtu or
             maximum_bytes > maximum_retransmission_bytes_limit)
         {
             return error.InvalidArgument;
@@ -302,7 +303,7 @@ test "SRT UDP peer adapter completes handshake and dispatches media" {
         .stream_id = "udp-srt",
     };
     _ = try registry.createStream(.{ .key = stream_key }, 1);
-    const stream_id = try crypto.srt.formatStreamId(
+    const stream_id = try crypto.srt_stream_id.formatStreamId(
         allocator,
         stream_key,
         .publisher,
@@ -331,7 +332,7 @@ test "SRT UDP peer adapter completes handshake and dispatches media" {
             .local_address = server_words,
             .local_port = server_address.getPort(),
             .advertised_cipher = .none,
-            .maximum_transmission_unit = crypto.srt.max_mtu,
+            .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
             .maximum_flow_window = 1_024,
             .cookie_secret = "udp-peer-cookie-secret",
         },
@@ -368,10 +369,10 @@ test "SRT UDP peer adapter completes handshake and dispatches media" {
         .{},
     );
     defer client.close(io);
-    var caller = try crypto.srt_handshake.CallerHandshake.init(.{
+    var caller = try rivulet_srt.handshake.CallerHandshake.init(.{
         .caller_socket_id = 0x1111_1111,
         .initial_sequence = 100,
-        .maximum_transmission_unit = crypto.srt.max_mtu,
+        .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
         .maximum_flow_window = 1_024,
         .stream_id = stream_id,
         .advertised_cipher = .none,
@@ -421,7 +422,7 @@ test "SRT UDP peer adapter completes handshake and dispatches media" {
         .enqueued_at_microseconds = 1,
     }, 450);
     defer allocator.free(outbound);
-    const nak = try crypto.srt_flow.encodeNakPacket(
+    const nak = try rivulet_srt.flow.encodeNakPacket(
         allocator,
         2,
         0x5352_5400,
@@ -435,14 +436,14 @@ test "SRT UDP peer adapter completes handshake and dispatches media" {
     );
     var retransmitted = try client.receive(io, allocator, 65_535);
     defer retransmitted.packet.release();
-    const parsed_retransmission = try crypto.srt.parseExact(
+    const parsed_retransmission = try rivulet_srt.framing.parseExact(
         retransmitted.packet.bytes(),
     );
     try std.testing.expect(parsed_retransmission == .data);
     try std.testing.expectEqual(@as(u32, 500), parsed_retransmission.data.sequence);
     try std.testing.expect(parsed_retransmission.data.retransmitted);
 
-    const frame_wire = try crypto.srt.encodeData(allocator, .{
+    const frame_wire = try rivulet_srt.framing.encodeData(allocator, .{
         .sequence = 100,
         .position = .single,
         .ordered = true,
@@ -463,10 +464,10 @@ test "SRT UDP peer adapter completes handshake and dispatches media" {
     try std.testing.expectEqual(@as(usize, 1), counting.frames);
     var ack = try client.receive(io, allocator, 65_535);
     defer ack.packet.release();
-    const parsed_ack = try crypto.srt.parseExact(ack.packet.bytes());
+    const parsed_ack = try rivulet_srt.framing.parseExact(ack.packet.bytes());
     try std.testing.expect(parsed_ack == .control);
 
-    const shutdown = try crypto.srt.encodeControl(allocator, .{
+    const shutdown = try rivulet_srt.framing.encodeControl(allocator, .{
         .control_type = .shutdown,
         .subtype = 0,
         .type_specific_info = 0,

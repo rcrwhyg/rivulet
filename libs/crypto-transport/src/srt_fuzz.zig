@@ -1,5 +1,6 @@
 const std = @import("std");
-const srt = @import("srt.zig");
+const srt = @import("rivulet_srt").framing;
+const srt_stream_id = @import("srt_stream_id.zig");
 const flow = @import("rivulet_srt").flow;
 
 const seed = 0x53525420;
@@ -83,7 +84,7 @@ test "SRT stream id parser rejects deterministic malformed ids" {
     const corpus = try mutations(allocator, base, 96);
     defer freeMutations(allocator, corpus);
     for (corpus) |stream_id| {
-        _ = srt.parseStreamId(stream_id) catch |err| switch (err) {
+        _ = srt_stream_id.parseStreamId(stream_id) catch |err| switch (err) {
             error.OutOfMemory => return err,
             else => {},
         };

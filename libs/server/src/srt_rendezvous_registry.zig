@@ -7,6 +7,7 @@ const crypto = @import("rivulet-crypto-transport");
 const observability = @import("rivulet-observability");
 const metrics_source = @import("metrics_source.zig");
 const srt_metrics = @import("srt_metrics.zig");
+const rivulet_srt = @import("rivulet_srt");
 
 pub const Error = binding_mod.AdmissionError ||
     crypto.srt_rendezvous_session.Error || std.mem.Allocator.Error || error{
@@ -26,7 +27,7 @@ pub const State = enum(u8) {
 pub const MediaOptions = crypto.srt_rendezvous_session.MediaOptions;
 
 pub const Config = struct {
-    handshake: crypto.srt_handshake.RendezvousConfig,
+    handshake: rivulet_srt.handshake.RendezvousConfig,
     media: MediaOptions,
     stream_id: []const u8,
 };
@@ -36,7 +37,7 @@ pub const Config = struct {
 pub const SrtRendezvousRegistrySession = struct {
     allocator: std.mem.Allocator,
     stream_id: []u8,
-    parsed_stream_id: crypto.srt.ParsedStreamId,
+    parsed_stream_id: crypto.srt_stream_id.ParsedStreamId,
     rendezvous: crypto.srt_rendezvous_session.SrtRendezvousSession,
     binding: binding_mod.SrtRegistryBinding,
     registry_session_id: ?core.StableId = null,
@@ -52,7 +53,7 @@ pub const SrtRendezvousRegistrySession = struct {
         if (config.stream_id.len == 0) return error.InvalidStreamId;
         const stream_id = allocator.dupe(u8, config.stream_id) catch |err| return err;
         errdefer allocator.free(stream_id);
-        const parsed = crypto.srt.parseStreamId(stream_id) catch |err| return err;
+        const parsed = crypto.srt_stream_id.parseStreamId(stream_id) catch |err| return err;
         var rendezvous_config = crypto.srt_rendezvous_session.Config{
             .handshake = config.handshake,
             .media = config.media,
@@ -142,7 +143,7 @@ pub const SrtRendezvousRegistrySession = struct {
         allocator: std.mem.Allocator,
         now_us: u64,
         timestamp_microseconds: u32,
-    ) Error!crypto.srt_handshake.RendezvousWire {
+    ) Error!rivulet_srt.handshake.RendezvousWire {
         if (self.state != .initial) return error.UnexpectedState;
         const wire = self.rendezvous.start(
             allocator,
@@ -161,7 +162,7 @@ pub const SrtRendezvousRegistrySession = struct {
         allocator: std.mem.Allocator,
         now_us: u64,
         timestamp_microseconds: u32,
-    ) Error!crypto.srt_handshake.RendezvousWire {
+    ) Error!rivulet_srt.handshake.RendezvousWire {
         if (self.state != .handshaking) return error.UnexpectedState;
         const wire = self.rendezvous.retry(
             allocator,
@@ -182,7 +183,7 @@ pub const SrtRendezvousRegistrySession = struct {
         now_us: u64,
         timestamp_microseconds: u32,
         now_ns: u64,
-    ) Error!?crypto.srt_handshake.RendezvousWire {
+    ) Error!?rivulet_srt.handshake.RendezvousWire {
         if (self.state != .handshaking) return error.UnexpectedState;
         var wire = self.rendezvous.handle(
             allocator,
@@ -293,7 +294,7 @@ test "SRT rendezvous registry session admits stream and marks live" {
         .stream_id = "rendezvous",
     };
     const stream = try registry.createStream(.{ .key = stream_key }, 1);
-    const stream_id = try crypto.srt.formatStreamId(allocator, stream_key, .publisher);
+    const stream_id = try crypto.srt_stream_id.formatStreamId(allocator, stream_key, .publisher);
     defer allocator.free(stream_id);
     var producer = media.Pipeline.init(allocator, 4);
     defer producer.deinit();
@@ -301,7 +302,7 @@ test "SRT rendezvous registry session admits stream and marks live" {
         .handshake = .{
             .local_socket_id = 0x5255_0001,
             .initial_sequence = 100,
-            .maximum_transmission_unit = crypto.srt.max_mtu,
+            .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
             .maximum_flow_window = 1_024,
             .local_cookie = 0x8000_0001,
             .advertised_cipher = .none,
@@ -320,7 +321,7 @@ test "SRT rendezvous registry session admits stream and marks live" {
             .handshake = .{
                 .local_socket_id = 0x5255_0002,
                 .initial_sequence = 200,
-                .maximum_transmission_unit = crypto.srt.max_mtu,
+                .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
                 .maximum_flow_window = 1_024,
                 .local_cookie = 0x4000_0001,
                 .advertised_cipher = .none,
@@ -415,7 +416,7 @@ test "SRT rendezvous registry policy denial closes media state" {
         .stream_id = "rendezvous-denied",
     };
     _ = try registry.createStream(.{ .key = stream_key }, 1);
-    const stream_id = try crypto.srt.formatStreamId(allocator, stream_key, .publisher);
+    const stream_id = try crypto.srt_stream_id.formatStreamId(allocator, stream_key, .publisher);
     defer allocator.free(stream_id);
     var producer = media.Pipeline.init(allocator, 4);
     defer producer.deinit();
@@ -423,7 +424,7 @@ test "SRT rendezvous registry policy denial closes media state" {
         .handshake = .{
             .local_socket_id = 0x5255_0101,
             .initial_sequence = 100,
-            .maximum_transmission_unit = crypto.srt.max_mtu,
+            .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
             .maximum_flow_window = 1_024,
             .local_cookie = 0x8000_0101,
             .advertised_cipher = .none,
@@ -442,7 +443,7 @@ test "SRT rendezvous registry policy denial closes media state" {
             .handshake = .{
                 .local_socket_id = 0x5255_0102,
                 .initial_sequence = 200,
-                .maximum_transmission_unit = crypto.srt.max_mtu,
+                .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
                 .maximum_flow_window = 1_024,
                 .local_cookie = 0x4000_0101,
                 .advertised_cipher = .none,

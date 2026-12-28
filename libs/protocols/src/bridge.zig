@@ -2,6 +2,7 @@ const std = @import("std");
 const core = @import("rivulet-core");
 const media = @import("rivulet-media");
 const net = @import("rivulet-net");
+const rtmp_pkg = @import("rivulet_rtmp");
 const rtmp_media = @import("rtmp/media.zig");
 const interleaved = @import("rivulet_rtsp").interleaved;
 
@@ -38,9 +39,9 @@ pub const RtmpProducerBridge = struct {
         return .{ .allocator = allocator, .producer = producer, .tracks = tracks };
     }
 
-    pub fn publishMessage(self: *RtmpProducerBridge, message: protocols.rtmp.OwnedMessage) BridgeError!PublishOutcome {
-        if (message.type_id != protocols.rtmp.MessageTypeId.audio and
-            message.type_id != protocols.rtmp.MessageTypeId.video)
+    pub fn publishMessage(self: *RtmpProducerBridge, message: rtmp_pkg.chunk.OwnedMessage) BridgeError!PublishOutcome {
+        if (message.type_id != rtmp_pkg.chunk.MessageTypeId.audio and
+            message.type_id != rtmp_pkg.chunk.MessageTypeId.video)
         {
             self.ignored_messages += 1;
             return .ignored;
@@ -119,8 +120,6 @@ pub const RtpProducerBridge = struct {
     }
 };
 
-const protocols = @import("root.zig");
-
 const CountingConsumer = struct {
     frames: usize = 0,
     bytes: usize = 0,
@@ -163,26 +162,26 @@ test "RTMP bridge demuxes AVC/AAC into shared producer and skips metadata" {
     const video_payload = [_]u8{ 0x17, 0x01, 0, 0, 0, 0x67, 0x42, 0xc0 };
     const audio_payload = [_]u8{ 0xaf, 0x01, 0x21, 0xe9, 0x88 };
     const sequence_payload = [_]u8{ 0x17, 0x00, 0, 0, 0, 1, 2, 3 };
-    const video = protocols.rtmp.OwnedMessage{
-        .type_id = protocols.rtmp.MessageTypeId.video,
+    const video = rtmp_pkg.chunk.OwnedMessage{
+        .type_id = rtmp_pkg.chunk.MessageTypeId.video,
         .stream_id = 1,
         .timestamp = 100,
         .payload = @constCast(&video_payload),
     };
-    const audio = protocols.rtmp.OwnedMessage{
-        .type_id = protocols.rtmp.MessageTypeId.audio,
+    const audio = rtmp_pkg.chunk.OwnedMessage{
+        .type_id = rtmp_pkg.chunk.MessageTypeId.audio,
         .stream_id = 1,
         .timestamp = 101,
         .payload = @constCast(&audio_payload),
     };
-    const metadata = protocols.rtmp.OwnedMessage{
-        .type_id = protocols.rtmp.MessageTypeId.video,
+    const metadata = rtmp_pkg.chunk.OwnedMessage{
+        .type_id = rtmp_pkg.chunk.MessageTypeId.video,
         .stream_id = 1,
         .timestamp = 0,
         .payload = @constCast(&sequence_payload),
     };
-    const ignored = protocols.rtmp.OwnedMessage{
-        .type_id = protocols.rtmp.MessageTypeId.command_amf0,
+    const ignored = rtmp_pkg.chunk.OwnedMessage{
+        .type_id = rtmp_pkg.chunk.MessageTypeId.command_amf0,
         .stream_id = 1,
         .timestamp = 0,
         .payload = @constCast(&[_]u8{0x05}),
@@ -206,34 +205,34 @@ test "RTP bridge routes interleaved video/audio into shared producer and leaves 
         media.Track.init(1, .video, .h264, .rtp_h264, 90_000),
         media.Track.init(2, .audio, .opus, .rtp_opus, 48_000),
     };
-    var router = protocols.rtsp.interleaved.Router.init(std.testing.allocator);
+    var router = interleaved.Router.init(std.testing.allocator);
     defer router.deinit();
     try router.bindTransport(0, .video, 1, 96, 90_000);
     try router.bindTransport(2, .audio, 2, 97, 48_000);
     var bridge = RtpProducerBridge.init(std.testing.allocator, &producer, &tracks, &router);
 
-    const video_wire = try protocols.rtsp.interleaved.encode(std.testing.allocator, 0, &.{
+    const video_wire = try interleaved.encode(std.testing.allocator, 0, &.{
         0x80, 0x60, 0, 1,
         0,    0,    1, 0,
         0,    0,    0, 1,
         'V',
     });
     defer std.testing.allocator.free(video_wire);
-    const audio_wire = try protocols.rtsp.interleaved.encode(std.testing.allocator, 2, &.{
+    const audio_wire = try interleaved.encode(std.testing.allocator, 2, &.{
         0x80, 0x61, 0, 2,
         0,    0,    2, 0,
         0,    0,    0, 2,
         'A',
     });
     defer std.testing.allocator.free(audio_wire);
-    const rtcp_wire = try protocols.rtsp.interleaved.encode(std.testing.allocator, 1, &.{
+    const rtcp_wire = try interleaved.encode(std.testing.allocator, 1, &.{
         0x80, 0xc9, 0x00, 0x01, 0x12, 0x34, 0x56, 0x78,
     });
     defer std.testing.allocator.free(rtcp_wire);
 
-    try std.testing.expectEqual(PublishOutcome.published, try bridge.publishInterleaved(try protocols.rtsp.interleaved.parseExact(video_wire)));
-    try std.testing.expectEqual(PublishOutcome.published, try bridge.publishInterleaved(try protocols.rtsp.interleaved.parseExact(audio_wire)));
-    try std.testing.expectEqual(PublishOutcome.rtcp, try bridge.publishInterleaved(try protocols.rtsp.interleaved.parseExact(rtcp_wire)));
+    try std.testing.expectEqual(PublishOutcome.published, try bridge.publishInterleaved(try interleaved.parseExact(video_wire)));
+    try std.testing.expectEqual(PublishOutcome.published, try bridge.publishInterleaved(try interleaved.parseExact(audio_wire)));
+    try std.testing.expectEqual(PublishOutcome.rtcp, try bridge.publishInterleaved(try interleaved.parseExact(rtcp_wire)));
     try std.testing.expectEqual(@as(usize, 2), counting.frames);
     try std.testing.expectEqual(@as(u64, 1), bridge.rtcp_packets);
 }

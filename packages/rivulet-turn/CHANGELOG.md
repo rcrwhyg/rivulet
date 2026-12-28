@@ -18,4 +18,5 @@ All notable changes to `rivulet-turn` are documented in this file.
 - Added bounded TCP/TLS-over-TCP framing header parsing that distinguishes
   STUN messages from four-byte-aligned ChannelData frames.
 - Split the package internals into `errors`, `attributes`, `framing`, `client`
-  and `server` submodules while preserving top-level client re-exports.
+  and `server` submodules and expose only those submodules from the package
+  root.

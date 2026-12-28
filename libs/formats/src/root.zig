@@ -1,5 +1,4 @@
 const std = @import("std");
-const core = @import("rivulet-core");
 const media = @import("rivulet-media");
 const net = @import("rivulet-net");
 
@@ -11,7 +10,6 @@ pub const mpeg_ts = @import("mpeg_ts.zig");
 pub const hls = @import("hls.zig");
 pub const recording = @import("recording.zig");
 pub const container_bridge = @import("container_bridge.zig");
-pub const fuzz = @import("fuzz.zig");
 pub const HttpFlvDelivery = @import("http_flv.zig").HttpFlvDelivery;
 pub const TrackConfig = @import("http_flv.zig").TrackConfig;
 
@@ -23,9 +21,12 @@ comptime {
     _ = hls;
     _ = recording;
     _ = container_bridge;
-    _ = fuzz;
     _ = HttpFlvDelivery;
     _ = TrackConfig;
+}
+
+test {
+    _ = @import("fuzz.zig");
 }
 
 test "formats exposes container and delivery cores" {

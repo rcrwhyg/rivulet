@@ -25,7 +25,7 @@ depends only on the Zig standard library.
 
 The package owns no sockets, timers, event loop, media pipeline, registry or
 product configuration. Rivulet's `rivulet/{tenant}/{namespace}/{stream_id}`
-query-string mapping stays in the `libs/crypto-transport` compatibility layer
+query-string mapping stays in the `libs/crypto-transport` product adapter layer
 because it binds protocol identifiers to `rivulet-media` stream keys. The
 media-session adapter likewise remains in Rivulet as product-layer composition;
 it is not a separate public package.

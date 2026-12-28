@@ -101,14 +101,6 @@ pub const GopCache = struct {
         return self.appendFrame(incoming, incoming_bytes);
     }
 
-    /// Compatibility wrapper preserving the legacy dangling-frame error.
-    /// Budget rejections are counted in the cache and do not fail publication.
-    pub fn push(self: *GopCache, incoming: *const Frame) (core.Error || std.mem.Allocator.Error)!void {
-        if (try self.pushResult(incoming) == .rejected_dangling) {
-            return error.InvalidState;
-        }
-    }
-
     fn appendFrame(self: *GopCache, incoming: *const Frame, incoming_bytes: usize) std.mem.Allocator.Error!PushResult {
         var stored = incoming.*;
         stored.retain();
@@ -170,13 +162,19 @@ test "gop cache resets at keyframes and rejects dangling non-keyframes" {
     var cache = GopCache.init(std.testing.allocator, 3);
     defer cache.deinit();
 
-    try std.testing.expectError(error.InvalidState, cache.push(&testFrame(1, false, payload)));
+    try std.testing.expectEqual(
+        GopCache.PushResult.rejected_dangling,
+        try cache.pushResult(&testFrame(1, false, payload)),
+    );
     try std.testing.expectEqual(@as(u64, 1), cache.rejected_dangling_frames);
 
     var sequence: u64 = 12;
     while (sequence < 15) : (sequence += 1) {
         const is_key = sequence == 12;
-        try cache.push(&testFrame(sequence, is_key, payload));
+        try std.testing.expectEqual(
+            GopCache.PushResult.cached,
+            try cache.pushResult(&testFrame(sequence, is_key, payload)),
+        );
     }
     try std.testing.expect(cache.isKeyframeAligned());
     try std.testing.expectEqual(@as(usize, 3), cache.len());

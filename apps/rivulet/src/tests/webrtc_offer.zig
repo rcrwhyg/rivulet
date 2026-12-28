@@ -3,10 +3,10 @@ const rivulet_config = @import("rivulet-config");
 const rivulet_net = @import("rivulet-net");
 const rivulet_media = @import("rivulet-media");
 const rivulet_server = @import("rivulet-server");
-const rivulet_crypto_transport = @import("rivulet-crypto-transport");
 const rivulet_observability = @import("rivulet-observability");
 const webrtc = @import("../services/webrtc.zig");
 const test_support = @import("webrtc_support.zig");
+const rivulet_sdp = @import("rivulet_sdp");
 
 const WebRtcRuntime = webrtc.WebRtcRuntime;
 const publishWebRtcMetrics = webrtc.publishWebRtcMetrics;
@@ -115,11 +115,11 @@ test "configured WebRTC runtime accepts WHIP offer and registers pending session
     try runtime.setTurnClient(&dummy_turn);
     try std.testing.expectEqual(@as(usize, 3), runtime.candidate_count);
     try std.testing.expectEqual(
-        rivulet_crypto_transport.webrtc_sdp.CandidateType.relayed,
+        rivulet_sdp.CandidateType.relayed,
         runtime.candidates[1].type,
     );
     try std.testing.expectEqual(
-        rivulet_crypto_transport.webrtc_sdp.CandidateType.relayed,
+        rivulet_sdp.CandidateType.relayed,
         runtime.candidates[2].type,
     );
     try std.testing.expect(runtime.handler.data_channel_enabled);
@@ -271,7 +271,7 @@ test "configured WebRTC runtime accepts WHIP offer and registers pending session
         "a=max-message-size:65536\r\n",
     ) != null);
     try std.testing.expect(std.mem.indexOf(u8, data_channel_result.answer, "m=video") == null);
-    var data_channel_answer = try rivulet_crypto_transport.webrtc_sdp.parseOffer(
+    var data_channel_answer = try rivulet_sdp.webrtc.parseOffer(
         data_channel_result.answer,
         allocator,
     );

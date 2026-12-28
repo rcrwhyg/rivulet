@@ -2,11 +2,10 @@ const std = @import("std");
 const rivulet_config = @import("rivulet-config");
 const rivulet_net = @import("rivulet-net");
 const rivulet_server = @import("rivulet-server");
-const rivulet_crypto_transport = @import("rivulet-crypto-transport");
 const rivulet_observability = @import("rivulet-observability");
 const endpoints = @import("../endpoints.zig");
 
-const webrtc_stun = rivulet_crypto_transport.webrtc_stun;
+const webrtc_stun = @import("rivulet_stun");
 const stunEndpointFromAddress = endpoints.stunEndpointFromAddress;
 
 pub const TurnRuntime = struct {
@@ -136,7 +135,7 @@ pub const TurnRuntime = struct {
 
     pub fn relayedEndpoint(
         self: *const TurnRuntime,
-    ) ?rivulet_crypto_transport.webrtc_stun.Endpoint {
+    ) ?webrtc_stun.Endpoint {
         const allocation = self.client.turnClientConst().currentAllocation() orelse
             return null;
         return allocation.relayed_address;
@@ -144,7 +143,7 @@ pub const TurnRuntime = struct {
 
     pub fn additionalRelayedEndpoint(
         self: *const TurnRuntime,
-    ) ?rivulet_crypto_transport.webrtc_stun.Endpoint {
+    ) ?webrtc_stun.Endpoint {
         const allocation = self.client.turnClientConst().currentAllocation() orelse
             return null;
         return allocation.additional_relayed_address;

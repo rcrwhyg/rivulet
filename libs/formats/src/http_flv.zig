@@ -358,8 +358,14 @@ test "HTTP-FLV replays keyframe-aligned GOP before live frames" {
     interframe.sequence = 2;
     interframe.flags.keyframe = false;
     interframe.presentation.ticks = 93_000;
-    try cache.push(&keyframe);
-    try cache.push(&interframe);
+    try std.testing.expectEqual(
+        media.GopCache.PushResult.cached,
+        try cache.pushResult(&keyframe),
+    );
+    try std.testing.expectEqual(
+        media.GopCache.PushResult.cached,
+        try cache.pushResult(&interframe),
+    );
     const emitted = try delivery.replayGop(std.testing.allocator, &cache);
     try std.testing.expectEqual(@as(usize, 2), emitted);
     try std.testing.expectEqual(@as(u64, 2), delivery.tags_emitted);

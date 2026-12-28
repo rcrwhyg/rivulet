@@ -8,7 +8,7 @@ fn endpointsEqual(left: stun.Endpoint, right: stun.Endpoint) bool {
 
 test "TURN codecs encode attributes, channel data and long-term credentials" {
     const allocator = std.testing.allocator;
-    const key = turn.deriveLongTermCredentialKey("user", "realm", "pass");
+    const key = turn.attributes.deriveLongTermCredentialKey("user", "realm", "pass");
     try std.testing.expectEqualSlices(
         u8,
         &.{
@@ -18,56 +18,56 @@ test "TURN codecs encode attributes, channel data and long-term credentials" {
         &key,
     );
 
-    const channel_bytes = try turn.encodeChannelNumber(0x4001);
+    const channel_bytes = try turn.attributes.encodeChannelNumber(0x4001);
     try std.testing.expectEqualSlices(u8, &.{ 0x40, 0x01, 0, 0 }, &channel_bytes);
-    try std.testing.expectEqual(@as(u16, 0x4001), try turn.parseChannelNumber(&channel_bytes));
-    try std.testing.expectError(error.InvalidChannel, turn.encodeChannelNumber(0x3FFF));
+    try std.testing.expectEqual(@as(u16, 0x4001), try turn.attributes.parseChannelNumber(&channel_bytes));
+    try std.testing.expectError(error.InvalidChannel, turn.attributes.encodeChannelNumber(0x3FFF));
     try std.testing.expectError(
         error.InvalidAttribute,
-        turn.parseChannelNumber(&.{ 0x40, 0x01, 0, 1 }),
+        turn.attributes.parseChannelNumber(&.{ 0x40, 0x01, 0, 1 }),
     );
-    const maximum_channel = try turn.encodeChannelNumber(turn.channel_number_max);
+    const maximum_channel = try turn.attributes.encodeChannelNumber(turn.attributes.channel_number_max);
     try std.testing.expectEqual(
-        turn.channel_number_max,
-        try turn.parseChannelNumber(&maximum_channel),
+        turn.attributes.channel_number_max,
+        try turn.attributes.parseChannelNumber(&maximum_channel),
     );
     try std.testing.expectError(
         error.InvalidChannel,
-        turn.encodeChannelNumber(0x5000),
+        turn.attributes.encodeChannelNumber(0x5000),
     );
 
-    const lifetime = turn.encodeLifetime(600);
-    try std.testing.expectEqual(@as(u32, 600), try turn.parseLifetime(&lifetime));
-    try std.testing.expectError(error.InvalidAttribute, turn.parseLifetime(&.{ 0, 1 }));
+    const lifetime = turn.attributes.encodeLifetime(600);
+    try std.testing.expectEqual(@as(u32, 600), try turn.attributes.parseLifetime(&lifetime));
+    try std.testing.expectError(error.InvalidAttribute, turn.attributes.parseLifetime(&.{ 0, 1 }));
 
-    const transport = turn.encodeRequestedTransport(.udp);
+    const transport = turn.attributes.encodeRequestedTransport(.udp);
     try std.testing.expectEqualSlices(u8, &.{ 17, 0, 0, 0 }, &transport);
-    try std.testing.expectEqual(turn.Transport.udp, try turn.parseRequestedTransport(&transport));
+    try std.testing.expectEqual(turn.attributes.Transport.udp, try turn.attributes.parseRequestedTransport(&transport));
     try std.testing.expectError(
         error.UnsupportedTransport,
-        turn.parseRequestedTransport(&.{ 6, 0, 0, 0 }),
+        turn.attributes.parseRequestedTransport(&.{ 6, 0, 0, 0 }),
     );
     try std.testing.expectError(
         error.InvalidAttribute,
-        turn.parseRequestedTransport(&.{ 17, 0, 1, 0 }),
+        turn.attributes.parseRequestedTransport(&.{ 17, 0, 1, 0 }),
     );
 
-    const family = turn.encodeAddressFamily(.ipv6);
+    const family = turn.attributes.encodeAddressFamily(.ipv6);
     try std.testing.expectEqualSlices(u8, &.{ 2, 0, 0, 0 }, &family);
     try std.testing.expectEqual(
         stun.AddressFamily.ipv6,
-        try turn.parseAddressFamily(&family),
+        try turn.attributes.parseAddressFamily(&family),
     );
     try std.testing.expectError(
         error.InvalidAttribute,
-        turn.parseAddressFamily(&.{ 2, 0, 1, 0 }),
+        turn.attributes.parseAddressFamily(&.{ 2, 0, 1, 0 }),
     );
     try std.testing.expectError(
         error.InvalidAttribute,
-        turn.parseAddressFamily(&.{ 3, 0, 0, 0 }),
+        turn.attributes.parseAddressFamily(&.{ 3, 0, 0, 0 }),
     );
 
-    const address_error = try turn.encodeAddressErrorCode(
+    const address_error = try turn.attributes.encodeAddressErrorCode(
         allocator,
         .ipv6,
         440,
@@ -79,7 +79,7 @@ test "TURN codecs encode attributes, channel data and long-term credentials" {
         &.{ 2, 0, 4, 40 },
         address_error[0..4],
     );
-    const parsed_address_error = try turn.parseAddressErrorCode(address_error);
+    const parsed_address_error = try turn.attributes.parseAddressErrorCode(address_error);
     try std.testing.expectEqual(
         stun.AddressFamily.ipv6,
         parsed_address_error.family,
@@ -92,32 +92,32 @@ test "TURN codecs encode attributes, channel data and long-term credentials" {
     var reserved_error = address_error[0..4].*;
     reserved_error[1] = 0xff;
     reserved_error[2] |= 0xe0;
-    const parsed_reserved = try turn.parseAddressErrorCode(&reserved_error);
+    const parsed_reserved = try turn.attributes.parseAddressErrorCode(&reserved_error);
     try std.testing.expectEqual(@as(u16, 440), parsed_reserved.code);
     try std.testing.expectError(
         error.InvalidAddress,
-        turn.parseAddressErrorCode(&.{ 3, 0, 4, 40 }),
+        turn.attributes.parseAddressErrorCode(&.{ 3, 0, 4, 40 }),
     );
     try std.testing.expectError(
         error.InvalidErrorCode,
-        turn.parseAddressErrorCode(&.{ 2, 0, 2, 40 }),
+        turn.attributes.parseAddressErrorCode(&.{ 2, 0, 2, 40 }),
     );
     try std.testing.expectError(
         error.InvalidErrorCode,
-        turn.parseAddressErrorCode(&.{ 2, 0, 4 }),
+        turn.attributes.parseAddressErrorCode(&.{ 2, 0, 4 }),
     );
     try std.testing.expectError(
         error.InvalidErrorCode,
-        turn.encodeAddressErrorCode(allocator, .ipv6, 700, "invalid"),
+        turn.attributes.encodeAddressErrorCode(allocator, .ipv6, 700, "invalid"),
     );
 
-    const icmp_value = turn.encodeIcmp(3, 4, .{ 0, 0, 5, 220 });
+    const icmp_value = turn.attributes.encodeIcmp(3, 4, .{ 0, 0, 5, 220 });
     try std.testing.expectEqualSlices(
         u8,
         &.{ 0, 0, 3, 4, 0, 0, 5, 220 },
         &icmp_value,
     );
-    const parsed_icmp = try turn.parseIcmp(&icmp_value);
+    const parsed_icmp = try turn.attributes.parseIcmp(&icmp_value);
     try std.testing.expectEqual(@as(u8, 3), parsed_icmp.icmp_type);
     try std.testing.expectEqual(@as(u8, 4), parsed_icmp.code);
     try std.testing.expectEqualSlices(
@@ -130,40 +130,40 @@ test "TURN codecs encode attributes, channel data and long-term credentials" {
     reserved_icmp[1] = 0xee;
     try std.testing.expectEqual(
         @as(u8, 3),
-        (try turn.parseIcmp(&reserved_icmp)).icmp_type,
+        (try turn.attributes.parseIcmp(&reserved_icmp)).icmp_type,
     );
     try std.testing.expectError(
         error.InvalidAttribute,
-        turn.parseIcmp(&.{ 0, 0, 3, 4 }),
+        turn.attributes.parseIcmp(&.{ 0, 0, 3, 4 }),
     );
 
-    try std.testing.expect(try turn.parseEvenPort(&.{0x80}));
-    try std.testing.expect(!(try turn.parseEvenPort(&.{0})));
-    try std.testing.expectError(error.InvalidAttribute, turn.parseEvenPort(&.{1}));
+    try std.testing.expect(try turn.attributes.parseEvenPort(&.{0x80}));
+    try std.testing.expect(!(try turn.attributes.parseEvenPort(&.{0})));
+    try std.testing.expectError(error.InvalidAttribute, turn.attributes.parseEvenPort(&.{1}));
     const token = [_]u8{ 1, 2, 3, 4, 5, 6, 7, 8 };
-    try std.testing.expectEqual(token, try turn.parseReservationToken(&token));
-    try std.testing.expectError(error.InvalidAttribute, turn.parseReservationToken(token[0..7]));
+    try std.testing.expectEqual(token, try turn.attributes.parseReservationToken(&token));
+    try std.testing.expectError(error.InvalidAttribute, turn.attributes.parseReservationToken(token[0..7]));
 
-    const channel_data = try turn.encodeChannelData(allocator, 0x4001, "abc");
+    const channel_data = try turn.framing.encodeChannelData(allocator, 0x4001, "abc");
     defer allocator.free(channel_data);
     try std.testing.expectEqual(@as(usize, 8), channel_data.len);
     try std.testing.expectEqual(@as(u8, 0), channel_data[7]);
-    const parsed_channel_data = try turn.parseChannelDataExact(channel_data);
+    const parsed_channel_data = try turn.framing.parseChannelDataExact(channel_data);
     try std.testing.expectEqual(@as(u16, 0x4001), parsed_channel_data.channel);
     try std.testing.expectEqualStrings("abc", parsed_channel_data.data);
     try std.testing.expectError(
         error.Truncated,
-        turn.parseChannelDataExact(channel_data[0..7]),
+        turn.framing.parseChannelDataExact(channel_data[0..7]),
     );
     try std.testing.expectError(
         error.InvalidChannel,
-        turn.parseChannelDataExact(&.{ 0x50, 0x00, 0, 4, 1, 2, 3, 4 }),
+        turn.framing.parseChannelDataExact(&.{ 0x50, 0x00, 0, 4, 1, 2, 3, 4 }),
     );
     const trailing = try allocator.alloc(u8, channel_data.len + 1);
     defer allocator.free(trailing);
     @memcpy(trailing[0..channel_data.len], channel_data);
     trailing[channel_data.len] = 0;
-    try std.testing.expectError(error.TrailingData, turn.parseChannelDataExact(trailing));
+    try std.testing.expectError(error.TrailingData, turn.framing.parseChannelDataExact(trailing));
 }
 
 test "TURN TCP framing distinguishes STUN and padded ChannelData" {
@@ -171,39 +171,39 @@ test "TURN TCP framing distinguishes STUN and padded ChannelData" {
     stun_header[0] = 0x00;
     stun_header[1] = 0x01;
     std.mem.writeInt(u16, stun_header[2..4], 8, .big);
-    const stun_frame = try turn.parseTcpFrameHeader(&stun_header);
-    try std.testing.expectEqual(turn.TcpFrameKind.stun, stun_frame.kind);
+    const stun_frame = try turn.framing.parseTcpFrameHeader(&stun_header);
+    try std.testing.expectEqual(turn.framing.TcpFrameKind.stun, stun_frame.kind);
     try std.testing.expectEqual(@as(usize, 28), stun_frame.total_length);
 
     var channel_header = [_]u8{ 0x40, 0x01, 0x00, 0x05 };
-    const channel_frame = try turn.parseTcpFrameHeader(&channel_header);
+    const channel_frame = try turn.framing.parseTcpFrameHeader(&channel_header);
     try std.testing.expectEqual(
-        turn.TcpFrameKind.channel_data,
+        turn.framing.TcpFrameKind.channel_data,
         channel_frame.kind,
     );
     try std.testing.expectEqual(@as(usize, 12), channel_frame.total_length);
     channel_header[2] = 0;
     channel_header[3] = 0;
-    const empty_frame = try turn.parseTcpFrameHeader(&channel_header);
+    const empty_frame = try turn.framing.parseTcpFrameHeader(&channel_header);
     try std.testing.expectEqual(@as(usize, 4), empty_frame.total_length);
 
     try std.testing.expectError(
         error.Truncated,
-        turn.parseTcpFrameHeader(channel_header[0..3]),
+        turn.framing.parseTcpFrameHeader(channel_header[0..3]),
     );
     try std.testing.expectError(
         error.ProtocolViolation,
-        turn.parseTcpFrameHeader(&.{ 0x80, 0, 0, 0 }),
+        turn.framing.parseTcpFrameHeader(&.{ 0x80, 0, 0, 0 }),
     );
     try std.testing.expectError(
         error.InvalidChannel,
-        turn.parseTcpFrameHeader(&.{ 0x50, 0, 0, 4 }),
+        turn.framing.parseTcpFrameHeader(&.{ 0x50, 0, 0, 4 }),
     );
     stun_header[2] = 0;
     stun_header[3] = 2;
     try std.testing.expectError(
         error.ProtocolViolation,
-        turn.parseTcpFrameHeader(&stun_header),
+        turn.framing.parseTcpFrameHeader(&stun_header),
     );
 }
 
@@ -211,14 +211,14 @@ test "TURN client handles authentication challenge, allocation and refresh" {
     const allocator = std.testing.allocator;
     const server = testEndpoint(3478);
     const relayed = testEndpoint(49152);
-    var client = try turn.TurnClient.init(allocator, .{
+    var client = try turn.client.TurnClient.init(allocator, .{
         .server = server,
         .username = "user",
         .password = "pass",
         .requested_lifetime_seconds = 600,
     });
     defer client.deinit();
-    try std.testing.expectEqual(turn.ClientState.idle, client.currentState());
+    try std.testing.expectEqual(turn.client.ClientState.idle, client.currentState());
 
     const first_allocate = try client.startAllocate(
         allocator,
@@ -231,13 +231,13 @@ test "TURN client handles authentication challenge, allocation and refresh" {
     try std.testing.expectEqual(stun.MessageClass.request, first_message.class);
     try std.testing.expect(!(try first_message.has(stun.attribute_username)));
     try std.testing.expect(!(try first_message.has(stun.attribute_message_integrity)));
-    const requested_transport = (try first_message.find(turn.attribute_requested_transport)).?;
+    const requested_transport = (try first_message.find(turn.attributes.attribute_requested_transport)).?;
     try std.testing.expectEqual(
-        turn.Transport.udp,
-        try turn.parseRequestedTransport(requested_transport.value),
+        turn.attributes.Transport.udp,
+        try turn.attributes.parseRequestedTransport(requested_transport.value),
     );
-    const requested_lifetime = (try first_message.find(turn.attribute_lifetime)).?;
-    try std.testing.expectEqual(@as(u32, 600), try turn.parseLifetime(requested_lifetime.value));
+    const requested_lifetime = (try first_message.find(turn.attributes.attribute_lifetime)).?;
+    try std.testing.expectEqual(@as(u32, 600), try turn.attributes.parseLifetime(requested_lifetime.value));
     try first_message.validateFingerprint();
 
     const unauthorized = try buildErrorResponse(
@@ -262,7 +262,7 @@ test "TURN client handles authentication challenge, allocation and refresh" {
     try std.testing.expect(!challenge.challenge.stale_nonce);
     try std.testing.expectEqualStrings("realm", challenge.challenge.realm);
     try std.testing.expectEqualStrings("nonce-1", challenge.challenge.nonce);
-    try std.testing.expectEqual(turn.ClientState.idle, client.currentState());
+    try std.testing.expectEqual(turn.client.ClientState.idle, client.currentState());
 
     const second_allocate = try client.startAllocate(
         allocator,
@@ -283,10 +283,10 @@ test "TURN client handles authentication challenge, allocation and refresh" {
         "nonce-1",
         (try second_message.find(stun.attribute_nonce)).?.value,
     );
-    const key = turn.deriveLongTermCredentialKey("user", "realm", "pass");
+    const key = turn.attributes.deriveLongTermCredentialKey("user", "realm", "pass");
     try second_message.validateMessageIntegrity(&key);
     try second_message.validateFingerprint();
-    try std.testing.expectEqual(turn.ClientState.allocating, client.currentState());
+    try std.testing.expectEqual(turn.client.ClientState.allocating, client.currentState());
 
     const tampered_success = try buildAllocateSuccess(
         allocator,
@@ -303,7 +303,7 @@ test "TURN client handles authentication challenge, allocation and refresh" {
         error.InvalidFingerprint,
         client.handleDatagram(tampered, server, 1_250_000),
     );
-    try std.testing.expectEqual(turn.ClientState.allocating, client.currentState());
+    try std.testing.expectEqual(turn.client.ClientState.allocating, client.currentState());
 
     const unsigned_success = try buildAllocateSuccess(
         allocator,
@@ -317,7 +317,7 @@ test "TURN client handles authentication challenge, allocation and refresh" {
         error.InvalidMessageIntegrity,
         client.handleDatagram(unsigned_success, server, 1_275_000),
     );
-    try std.testing.expectEqual(turn.ClientState.allocating, client.currentState());
+    try std.testing.expectEqual(turn.client.ClientState.allocating, client.currentState());
 
     const allocate_success = try buildAllocateSuccess(
         allocator,
@@ -340,7 +340,7 @@ test "TURN client handles authentication challenge, allocation and refresh" {
         @as(u64, 1_300_000 + 900_000_000),
         allocated.allocated.expires_at_us,
     );
-    try std.testing.expectEqual(turn.ClientState.allocated, client.currentState());
+    try std.testing.expectEqual(turn.client.ClientState.allocated, client.currentState());
     try std.testing.expectEqual(relayed.port, client.currentAllocation().?.relayed_address.port);
     try std.testing.expect(relayed.address.eql(
         client.currentAllocation().?.relayed_address.address,
@@ -361,7 +361,7 @@ test "TURN client handles authentication challenge, allocation and refresh" {
     try refresh_message.validateMessageIntegrity(&key);
     try std.testing.expectEqual(
         @as(u32, 300),
-        try turn.parseLifetime((try refresh_message.find(turn.attribute_lifetime)).?.value),
+        try turn.attributes.parseLifetime((try refresh_message.find(turn.attributes.attribute_lifetime)).?.value),
     );
 
     const stale_nonce = try buildErrorResponse(
@@ -378,7 +378,7 @@ test "TURN client handles authentication challenge, allocation and refresh" {
     try std.testing.expect(stale_outcome == .challenge);
     try std.testing.expect(stale_outcome.challenge.stale_nonce);
     try std.testing.expectEqualStrings("nonce-2", stale_outcome.challenge.nonce);
-    try std.testing.expectEqual(turn.ClientState.allocated, client.currentState());
+    try std.testing.expectEqual(turn.client.ClientState.allocated, client.currentState());
 
     const retried_refresh = try client.startRefresh(
         allocator,
@@ -412,8 +412,8 @@ test "TURN client handles authentication challenge, allocation and refresh" {
 test "TURN client requests and validates allocation address family" {
     const allocator = std.testing.allocator;
     const server = testEndpoint(3478);
-    const key = turn.deriveLongTermCredentialKey("user", "realm", "pass");
-    var client = try turn.TurnClient.init(allocator, .{
+    const key = turn.attributes.deriveLongTermCredentialKey("user", "realm", "pass");
+    var client = try turn.client.TurnClient.init(allocator, .{
         .server = server,
         .username = "user",
         .password = "pass",
@@ -431,11 +431,11 @@ test "TURN client requests and validates allocation address family" {
     defer allocator.free(request);
     const message = try stun.parseExact(request);
     const family_attribute =
-        (try message.find(turn.attribute_requested_address_family)) orelse
+        (try message.find(turn.attributes.attribute_requested_address_family)) orelse
         return error.TestExpectedAttribute;
     try std.testing.expectEqual(
         stun.AddressFamily.ipv6,
-        try turn.parseAddressFamily(family_attribute.value),
+        try turn.attributes.parseAddressFamily(family_attribute.value),
     );
 
     const ipv6_relayed: stun.Endpoint = .{
@@ -460,7 +460,7 @@ test "TURN client requests and validates allocation address family" {
         outcome.allocated.relayed_address.address.family(),
     );
 
-    var mismatch = try turn.TurnClient.init(allocator, .{
+    var mismatch = try turn.client.TurnClient.init(allocator, .{
         .server = server,
         .username = "user",
         .password = "pass",
@@ -492,7 +492,7 @@ test "TURN client requests and validates allocation address family" {
 test "TURN client handles dual allocation and partial address errors" {
     const allocator = std.testing.allocator;
     const server = testEndpoint(3478);
-    const key = turn.deriveLongTermCredentialKey("user", "realm", "pass");
+    const key = turn.attributes.deriveLongTermCredentialKey("user", "realm", "pass");
     const ipv4_relayed = testEndpoint(49_152);
     const ipv6_relayed: stun.Endpoint = .{
         .address = .{ .ipv6 = .{
@@ -511,14 +511,14 @@ test "TURN client handles dual allocation and partial address errors" {
     defer allocator.free(request);
     const request_message = try stun.parseExact(request);
     const additional_attribute =
-        (try request_message.find(turn.attribute_additional_address_family)) orelse
+        (try request_message.find(turn.attributes.attribute_additional_address_family)) orelse
         return error.TestExpectedAttribute;
     try std.testing.expectEqual(
         stun.AddressFamily.ipv6,
-        try turn.parseAddressFamily(additional_attribute.value),
+        try turn.attributes.parseAddressFamily(additional_attribute.value),
     );
     try std.testing.expect(
-        !(try request_message.has(turn.attribute_requested_address_family)),
+        !(try request_message.has(turn.attributes.attribute_requested_address_family)),
     );
 
     const dual_success = try buildAllocateSuccessDual(
@@ -711,8 +711,8 @@ test "TURN client manages permissions, channels and relayed data" {
     const server = testEndpoint(3478);
     const relayed = testEndpoint(49152);
     const peer = testEndpoint(50000);
-    const key = turn.deriveLongTermCredentialKey("user", "realm", "pass");
-    var client = try turn.TurnClient.init(allocator, .{
+    const key = turn.attributes.deriveLongTermCredentialKey("user", "realm", "pass");
+    var client = try turn.client.TurnClient.init(allocator, .{
         .server = server,
         .username = "user",
         .password = "pass",
@@ -747,8 +747,8 @@ test "TURN client manages permissions, channels and relayed data" {
     defer allocator.free(permission_request);
     const permission_message = try stun.parseExact(permission_request);
     try permission_message.validateMessageIntegrity(&key);
-    const peer_attribute = (try permission_message.find(turn.attribute_xor_peer_address)).?;
-    const parsed_peer = try turn.parseXorPeerAddress(
+    const peer_attribute = (try permission_message.find(turn.attributes.attribute_xor_peer_address)).?;
+    const parsed_peer = try turn.attributes.parseXorPeerAddress(
         peer_attribute.value,
         permission_message.transaction_id,
     );
@@ -788,8 +788,8 @@ test "TURN client manages permissions, channels and relayed data" {
     try channel_message.validateMessageIntegrity(&key);
     try std.testing.expectEqual(
         @as(u16, 0x4001),
-        try turn.parseChannelNumber(
-            (try channel_message.find(turn.attribute_channel_number)).?.value,
+        try turn.attributes.parseChannelNumber(
+            (try channel_message.find(turn.attributes.attribute_channel_number)).?.value,
         ),
     );
     const channel_success = try buildSimpleSuccess(
@@ -825,11 +825,11 @@ test "TURN client manages permissions, channels and relayed data" {
     try std.testing.expectEqual(stun.Method.send, indication_message.method);
     try std.testing.expectEqualStrings(
         "relay me",
-        (try indication_message.find(turn.attribute_data)).?.value,
+        (try indication_message.find(turn.attributes.attribute_data)).?.value,
     );
     try std.testing.expect(!(try indication_message.has(stun.attribute_message_integrity)));
-    const indication_peer = try turn.parseXorPeerAddress(
-        (try indication_message.find(turn.attribute_xor_peer_address)).?.value,
+    const indication_peer = try turn.attributes.parseXorPeerAddress(
+        (try indication_message.find(turn.attributes.attribute_xor_peer_address)).?.value,
         indication_message.transaction_id,
     );
     try std.testing.expect(endpointsEqual(peer, indication_peer));
@@ -841,7 +841,7 @@ test "TURN client manages permissions, channels and relayed data" {
         1_600_000,
     );
     defer allocator.free(channel_data);
-    const parsed_channel = try turn.parseChannelDataExact(channel_data);
+    const parsed_channel = try turn.framing.parseChannelDataExact(channel_data);
     try std.testing.expectEqual(@as(u16, 0x4001), parsed_channel.channel);
     try std.testing.expectEqualStrings("channel payload", parsed_channel.data);
 
@@ -862,7 +862,7 @@ test "TURN client manages permissions, channels and relayed data" {
     try std.testing.expectEqualStrings("from peer", data_outcome.data_indication.data);
     try std.testing.expect(endpointsEqual(peer, data_outcome.data_indication.peer));
 
-    const inbound_channel_data = try turn.encodeChannelData(
+    const inbound_channel_data = try turn.framing.encodeChannelData(
         allocator,
         0x4001,
         "channel from peer",
@@ -930,7 +930,7 @@ test "TURN client manages permissions, channels and relayed data" {
     const delete_message = try stun.parseExact(delete_refresh);
     try std.testing.expectEqual(
         @as(u32, 0),
-        try turn.parseLifetime((try delete_message.find(turn.attribute_lifetime)).?.value),
+        try turn.attributes.parseLifetime((try delete_message.find(turn.attributes.attribute_lifetime)).?.value),
     );
     const delete_success = try buildRefreshSuccess(
         allocator,
@@ -947,7 +947,7 @@ test "TURN client manages permissions, channels and relayed data" {
     try std.testing.expect(deleted == .refreshed);
     try std.testing.expect(!deleted.refreshed.active);
     try std.testing.expect(client.currentAllocation() == null);
-    try std.testing.expectEqual(turn.ClientState.idle, client.currentState());
+    try std.testing.expectEqual(turn.client.ClientState.idle, client.currentState());
     try std.testing.expectEqual(@as(usize, 0), client.permissionCount());
     try std.testing.expectEqual(@as(usize, 0), client.channelCount());
 }
@@ -956,8 +956,8 @@ test "TURN client parses ICMP Data indications and rejects ambiguous payloads" {
     const allocator = std.testing.allocator;
     const server = testEndpoint(3478);
     const peer = testEndpoint(50000);
-    const key = turn.deriveLongTermCredentialKey("user", "realm", "pass");
-    var client = try turn.TurnClient.init(allocator, .{
+    const key = turn.attributes.deriveLongTermCredentialKey("user", "realm", "pass");
+    var client = try turn.client.TurnClient.init(allocator, .{
         .server = server,
         .username = "user",
         .password = "pass",
@@ -966,7 +966,7 @@ test "TURN client parses ICMP Data indications and rejects ambiguous payloads" {
     });
     defer client.deinit();
 
-    const icmp_value = turn.encodeIcmp(3, 4, .{ 0, 0, 5, 220 });
+    const icmp_value = turn.attributes.encodeIcmp(3, 4, .{ 0, 0, 5, 220 });
     var icmp_builder = try stun.Builder.init(
         allocator,
         .indication,
@@ -974,8 +974,8 @@ test "TURN client parses ICMP Data indications and rejects ambiguous payloads" {
         testTransaction(1),
     );
     defer icmp_builder.deinit();
-    try icmp_builder.addXorAddress(turn.attribute_xor_peer_address, peer);
-    try icmp_builder.addAttribute(turn.attribute_icmp, &icmp_value);
+    try icmp_builder.addXorAddress(turn.attributes.attribute_xor_peer_address, peer);
+    try icmp_builder.addAttribute(turn.attributes.attribute_icmp, &icmp_value);
     try icmp_builder.addMessageIntegrity(&key);
     try icmp_builder.addFingerprint();
     const icmp_wire = try icmp_builder.finish();
@@ -1001,9 +1001,9 @@ test "TURN client parses ICMP Data indications and rejects ambiguous payloads" {
         testTransaction(2),
     );
     defer both_builder.deinit();
-    try both_builder.addXorAddress(turn.attribute_xor_peer_address, peer);
-    try both_builder.addAttribute(turn.attribute_data, "ambiguous");
-    try both_builder.addAttribute(turn.attribute_icmp, &icmp_value);
+    try both_builder.addXorAddress(turn.attributes.attribute_xor_peer_address, peer);
+    try both_builder.addAttribute(turn.attributes.attribute_data, "ambiguous");
+    try both_builder.addAttribute(turn.attributes.attribute_icmp, &icmp_value);
     try both_builder.addMessageIntegrity(&key);
     try both_builder.addFingerprint();
     const both_wire = try both_builder.finish();
@@ -1020,7 +1020,7 @@ test "TURN client parses ICMP Data indications and rejects ambiguous payloads" {
         testTransaction(3),
     );
     defer empty_builder.deinit();
-    try empty_builder.addXorAddress(turn.attribute_xor_peer_address, peer);
+    try empty_builder.addXorAddress(turn.attributes.attribute_xor_peer_address, peer);
     try empty_builder.addMessageIntegrity(&key);
     try empty_builder.addFingerprint();
     const empty_wire = try empty_builder.finish();
@@ -1035,8 +1035,8 @@ test "TURN client records allocation reservation tokens" {
     const allocator = std.testing.allocator;
     const server = testEndpoint(3478);
     const relayed = testEndpoint(49_152);
-    const key = turn.deriveLongTermCredentialKey("user", "realm", "pass");
-    var client = try turn.TurnClient.init(allocator, .{
+    const key = turn.attributes.deriveLongTermCredentialKey("user", "realm", "pass");
+    var client = try turn.client.TurnClient.init(allocator, .{
         .server = server,
         .username = "user",
         .password = "pass",
@@ -1057,11 +1057,11 @@ test "TURN client records allocation reservation tokens" {
         testTransaction(1),
     );
     defer builder.deinit();
-    try builder.addXorAddress(turn.attribute_xor_relayed_address, relayed);
+    try builder.addXorAddress(turn.attributes.attribute_xor_relayed_address, relayed);
     const token = [_]u8{ 1, 2, 3, 4, 5, 6, 7, 8 };
-    try builder.addAttribute(turn.attribute_reservation_token, &token);
-    const lifetime_value = turn.encodeLifetime(600);
-    try builder.addAttribute(turn.attribute_lifetime, &lifetime_value);
+    try builder.addAttribute(turn.attributes.attribute_reservation_token, &token);
+    const lifetime_value = turn.attributes.encodeLifetime(600);
+    try builder.addAttribute(turn.attributes.attribute_lifetime, &lifetime_value);
     try builder.addMessageIntegrity(&key);
     try builder.addFingerprint();
     const success = try builder.finish();
@@ -1083,7 +1083,7 @@ test "TURN client rejects invalid configuration, transactions and integrity" {
     const server = testEndpoint(3478);
     try std.testing.expectError(
         error.InvalidConfig,
-        turn.TurnClient.init(allocator, .{
+        turn.client.TurnClient.init(allocator, .{
             .server = server,
             .username = "",
             .password = "pass",
@@ -1091,7 +1091,7 @@ test "TURN client rejects invalid configuration, transactions and integrity" {
     );
     try std.testing.expectError(
         error.InvalidConfig,
-        turn.TurnClient.init(allocator, .{
+        turn.client.TurnClient.init(allocator, .{
             .server = server,
             .username = "user",
             .password = "pass",
@@ -1100,7 +1100,7 @@ test "TURN client rejects invalid configuration, transactions and integrity" {
     );
     try std.testing.expectError(
         error.InvalidConfig,
-        turn.TurnClient.init(allocator, .{
+        turn.client.TurnClient.init(allocator, .{
             .server = server,
             .username = "user",
             .password = "pass",
@@ -1109,7 +1109,7 @@ test "TURN client rejects invalid configuration, transactions and integrity" {
     );
     try std.testing.expectError(
         error.InvalidConfig,
-        turn.TurnClient.init(allocator, .{
+        turn.client.TurnClient.init(allocator, .{
             .server = server,
             .username = "user",
             .password = "pass",
@@ -1119,7 +1119,7 @@ test "TURN client rejects invalid configuration, transactions and integrity" {
     );
     try std.testing.expectError(
         error.InvalidLifetime,
-        turn.TurnClient.init(allocator, .{
+        turn.client.TurnClient.init(allocator, .{
             .server = server,
             .username = "user",
             .password = "pass",
@@ -1127,7 +1127,7 @@ test "TURN client rejects invalid configuration, transactions and integrity" {
         }),
     );
 
-    var client = try turn.TurnClient.init(allocator, .{
+    var client = try turn.client.TurnClient.init(allocator, .{
         .server = server,
         .username = "user",
         .password = "pass",
@@ -1150,9 +1150,9 @@ test "TURN client rejects invalid configuration, transactions and integrity" {
     );
     try std.testing.expect(client.cancelTransaction(testTransaction(1)));
     try std.testing.expect(!client.cancelTransaction(testTransaction(1)));
-    try std.testing.expectEqual(turn.ClientState.idle, client.currentState());
+    try std.testing.expectEqual(turn.client.ClientState.idle, client.currentState());
 
-    const key = turn.deriveLongTermCredentialKey("user", "realm", "pass");
+    const key = turn.attributes.deriveLongTermCredentialKey("user", "realm", "pass");
     const allocate_retry = try client.startAllocate(
         allocator,
         testTransaction(1),
@@ -1168,7 +1168,7 @@ test "TURN client rejects invalid configuration, transactions and integrity" {
     );
     defer allocator.free(allocate_success);
     _ = try client.handleDatagram(allocate_success, server, 1_200_000);
-    try std.testing.expectEqual(turn.ClientState.allocated, client.currentState());
+    try std.testing.expectEqual(turn.client.ClientState.allocated, client.currentState());
 
     const permission_request = try client.startCreatePermission(
         allocator,
@@ -1211,11 +1211,11 @@ test "TURN client rejects invalid configuration, transactions and integrity" {
     const bad_channel_data = [_]u8{ 0x40, 0x01, 0x00, 0x04, 1, 2, 3 };
     try std.testing.expectError(
         error.Truncated,
-        turn.parseChannelDataExact(&bad_channel_data),
+        turn.framing.parseChannelDataExact(&bad_channel_data),
     );
     try std.testing.expectError(
         error.InvalidChannel,
-        turn.encodeChannelData(allocator, 0x8000, "bad"),
+        turn.framing.encodeChannelData(allocator, 0x8000, "bad"),
     );
 
     try std.testing.expectError(
@@ -1237,10 +1237,10 @@ test "TURN client rejects invalid configuration, transactions and integrity" {
     );
     defer indication_builder.deinit();
     try indication_builder.addXorAddress(
-        turn.attribute_xor_peer_address,
+        turn.attributes.attribute_xor_peer_address,
         testEndpoint(50000),
     );
-    try indication_builder.addAttribute(turn.attribute_data, "tampered");
+    try indication_builder.addAttribute(turn.attributes.attribute_data, "tampered");
     try indication_builder.addMessageIntegrity(&key);
     const indication = try indication_builder.finish();
     defer allocator.free(indication);
@@ -1262,8 +1262,8 @@ test "TURN client enforces permission and channel bounds and allocation expiry" 
         .address = .{ .ipv4 = .{ 192, 0, 2, 11 } },
         .port = 50001,
     };
-    const key = turn.deriveLongTermCredentialKey("user", "realm", "pass");
-    var client = try turn.TurnClient.init(allocator, .{
+    const key = turn.attributes.deriveLongTermCredentialKey("user", "realm", "pass");
+    var client = try turn.client.TurnClient.init(allocator, .{
         .server = server,
         .username = "user",
         .password = "pass",
@@ -1357,7 +1357,7 @@ test "TURN client enforces permission and channel bounds and allocation expiry" 
     try std.testing.expectEqual(@as(usize, 1), expired.permissions_removed);
     try std.testing.expectEqual(@as(usize, 1), expired.channels_removed);
     try std.testing.expect(client.currentAllocation() == null);
-    try std.testing.expectEqual(turn.ClientState.idle, client.currentState());
+    try std.testing.expectEqual(turn.client.ClientState.idle, client.currentState());
     try std.testing.expectEqual(@as(usize, 0), client.permissionCount());
     try std.testing.expectEqual(@as(usize, 0), client.channelCount());
     try std.testing.expectEqual(@as(usize, 0), client.transactionCount());
@@ -1414,9 +1414,9 @@ fn buildAllocateSuccess(
         transaction_id,
     );
     defer builder.deinit();
-    try builder.addXorAddress(turn.attribute_xor_relayed_address, relayed);
-    const lifetime_value = turn.encodeLifetime(lifetime);
-    try builder.addAttribute(turn.attribute_lifetime, &lifetime_value);
+    try builder.addXorAddress(turn.attributes.attribute_xor_relayed_address, relayed);
+    const lifetime_value = turn.attributes.encodeLifetime(lifetime);
+    try builder.addAttribute(turn.attributes.attribute_lifetime, &lifetime_value);
     if (key) |value| try builder.addMessageIntegrity(value);
     try builder.addFingerprint();
     return builder.finish();
@@ -1425,8 +1425,8 @@ fn buildAllocateSuccess(
 fn initDualTurnClient(
     allocator: std.mem.Allocator,
     server: stun.Endpoint,
-) !turn.TurnClient {
-    return turn.TurnClient.init(allocator, .{
+) !turn.client.TurnClient {
+    return turn.client.TurnClient.init(allocator, .{
         .server = server,
         .username = "user",
         .password = "pass",
@@ -1451,10 +1451,10 @@ fn buildAllocateSuccessDual(
         transaction_id,
     );
     defer builder.deinit();
-    try builder.addXorAddress(turn.attribute_xor_relayed_address, first);
-    try builder.addXorAddress(turn.attribute_xor_relayed_address, second);
-    const lifetime_value = turn.encodeLifetime(lifetime);
-    try builder.addAttribute(turn.attribute_lifetime, &lifetime_value);
+    try builder.addXorAddress(turn.attributes.attribute_xor_relayed_address, first);
+    try builder.addXorAddress(turn.attributes.attribute_xor_relayed_address, second);
+    const lifetime_value = turn.attributes.encodeLifetime(lifetime);
+    try builder.addAttribute(turn.attributes.attribute_lifetime, &lifetime_value);
     if (key) |value| try builder.addMessageIntegrity(value);
     try builder.addFingerprint();
     return builder.finish();
@@ -1477,17 +1477,17 @@ fn buildAllocateSuccessPartial(
         transaction_id,
     );
     defer builder.deinit();
-    try builder.addXorAddress(turn.attribute_xor_relayed_address, relayed);
-    const error_value = try turn.encodeAddressErrorCode(
+    try builder.addXorAddress(turn.attributes.attribute_xor_relayed_address, relayed);
+    const error_value = try turn.attributes.encodeAddressErrorCode(
         allocator,
         error_family,
         error_code,
         error_reason,
     );
     defer allocator.free(error_value);
-    try builder.addAttribute(turn.attribute_address_error_code, error_value);
-    const lifetime_value = turn.encodeLifetime(lifetime);
-    try builder.addAttribute(turn.attribute_lifetime, &lifetime_value);
+    try builder.addAttribute(turn.attributes.attribute_address_error_code, error_value);
+    const lifetime_value = turn.attributes.encodeLifetime(lifetime);
+    try builder.addAttribute(turn.attributes.attribute_lifetime, &lifetime_value);
     if (key) |value| try builder.addMessageIntegrity(value);
     try builder.addFingerprint();
     return builder.finish();
@@ -1506,8 +1506,8 @@ fn buildRefreshSuccess(
         transaction_id,
     );
     defer builder.deinit();
-    const lifetime_value = turn.encodeLifetime(lifetime);
-    try builder.addAttribute(turn.attribute_lifetime, &lifetime_value);
+    const lifetime_value = turn.attributes.encodeLifetime(lifetime);
+    try builder.addAttribute(turn.attributes.attribute_lifetime, &lifetime_value);
     try builder.addMessageIntegrity(key);
     try builder.addFingerprint();
     return builder.finish();
@@ -1545,8 +1545,8 @@ fn buildDataIndication(
         transaction_id,
     );
     defer builder.deinit();
-    try builder.addXorAddress(turn.attribute_xor_peer_address, peer);
-    try builder.addAttribute(turn.attribute_data, data);
+    try builder.addXorAddress(turn.attributes.attribute_xor_peer_address, peer);
+    try builder.addAttribute(turn.attributes.attribute_data, data);
     try builder.addMessageIntegrity(key);
     try builder.addFingerprint();
     return builder.finish();
@@ -1557,5 +1557,4 @@ test "TURN exposes explicit client, server and framing submodules" {
     try std.testing.expect(turn.framing.TcpFrameHeader != void);
     try std.testing.expect(turn.client.TurnClient != void);
     try std.testing.expect(turn.server.TurnServer != void);
-    try std.testing.expect(turn.TurnClient == turn.client.TurnClient);
 }

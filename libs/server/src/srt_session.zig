@@ -2,11 +2,12 @@ const std = @import("std");
 const core = @import("rivulet-core");
 const registry_mod = @import("registry.zig");
 const model = @import("model.zig");
-const srt = @import("rivulet-crypto-transport");
+const srt_adapter = @import("rivulet-crypto-transport").srt_stream_id;
+const rivulet_srt = @import("rivulet_srt");
 
 pub const AdmissionError = model.PolicyHookError || core.Error || error{SourceAlreadyActive};
 
-pub const SrtHandshakeError = srt.srt_handshake.HandshakeError || AdmissionError ||
+pub const SrtHandshakeError = rivulet_srt.handshake.HandshakeError || AdmissionError ||
     std.mem.Allocator.Error || error{MissingStreamId};
 
 /// Maps an accepted SRT stream-id handshake to registry lifecycle. This adapter
@@ -23,7 +24,7 @@ pub const SrtRegistryBinding = struct {
 
     pub fn admit(
         self: *SrtRegistryBinding,
-        parsed_stream_id: *const srt.srt.ParsedStreamId,
+        parsed_stream_id: *const srt_adapter.ParsedStreamId,
         now_ns: u64,
     ) AdmissionError!*const registry_mod.SessionRecord {
         if (self.registry_session_id != null) return error.InvalidState;
@@ -98,7 +99,7 @@ pub const SrtRegistryBinding = struct {
 pub const SrtHandshakeOutcome = struct {
     wire: []u8,
     established: bool,
-    admitted_role: ?srt.srt.StreamRole,
+    admitted_role: ?srt_adapter.StreamRole,
     rejected: bool = false,
 
     pub fn deinit(self: *SrtHandshakeOutcome, allocator: std.mem.Allocator) void {
@@ -111,15 +112,15 @@ pub const SrtHandshakeOutcome = struct {
 /// owns the receive buffer and UDP transport; this core owns handshake state,
 /// stream-id interpretation and registry lifecycle transitions.
 pub const SrtHandshakeSession = struct {
-    handshake: srt.srt_handshake.ListenerHandshake,
+    handshake: rivulet_srt.handshake.ListenerHandshake,
     binding: SrtRegistryBinding,
 
     pub fn init(
         registry: *registry_mod.Registry,
-        config: srt.srt_handshake.ListenerConfig,
+        config: rivulet_srt.handshake.ListenerConfig,
     ) SrtHandshakeError!SrtHandshakeSession {
         return .{
-            .handshake = try srt.srt_handshake.ListenerHandshake.init(config),
+            .handshake = try rivulet_srt.handshake.ListenerHandshake.init(config),
             .binding = SrtRegistryBinding.init(registry),
         };
     }
@@ -129,7 +130,7 @@ pub const SrtHandshakeSession = struct {
         self.* = undefined;
     }
 
-    pub fn state(self: *const SrtHandshakeSession) srt.srt_handshake.ListenerState {
+    pub fn state(self: *const SrtHandshakeSession) rivulet_srt.handshake.ListenerState {
         return self.handshake.state;
     }
 
@@ -162,7 +163,7 @@ pub const SrtHandshakeSession = struct {
         }
         const stream_id = accepted.stream_id orelse
             return self.rejectAdmission(allocator, response_wire, now_ns);
-        var parsed = srt.srt.parseStreamId(stream_id) catch
+        var parsed = srt_adapter.parseStreamId(stream_id) catch
             return self.rejectAdmission(allocator, response_wire, now_ns);
         _ = self.binding.admit(&parsed, now_ns) catch
             return self.rejectAdmission(allocator, response_wire, now_ns);
@@ -211,14 +212,14 @@ pub const SrtHandshakeSession = struct {
     }
 };
 
-fn mapHandshakeError(err: srt.srt_handshake.HandshakeError) SrtHandshakeError {
+fn mapHandshakeError(err: rivulet_srt.handshake.HandshakeError) SrtHandshakeError {
     return switch (err) {
         error.OutOfMemory => error.OutOfMemory,
         else => err,
     };
 }
 
-fn mapSrtError(err: srt.srt.SrtError) SrtHandshakeError {
+fn mapSrtError(err: rivulet_srt.framing.SrtError) SrtHandshakeError {
     return switch (err) {
         error.OutOfMemory => error.OutOfMemory,
         else => err,
@@ -243,9 +244,9 @@ test "SRT stream-id admission maps publisher and subscriber sessions" {
 
     const expected_key = @import("rivulet-media").StreamKey{ .tenant = "acme", .namespace = "live", .stream_id = "news-1" };
     const stream = try registry.createStream(.{ .key = expected_key }, 1);
-    const publisher_stream_id = try srt.srt.formatStreamId(allocator, expected_key, .publisher);
+    const publisher_stream_id = try srt_adapter.formatStreamId(allocator, expected_key, .publisher);
     defer allocator.free(publisher_stream_id);
-    var publisher_id = try srt.srt.parseStreamId(publisher_stream_id);
+    var publisher_id = try srt_adapter.parseStreamId(publisher_stream_id);
     var binding = SrtRegistryBinding.init(&registry);
     const source = try binding.admit(&publisher_id, 2);
     try std.testing.expectEqual(registry_mod.SessionProtocol.srt, source.protocol);
@@ -262,9 +263,9 @@ test "SRT stream-id admission maps publisher and subscriber sessions" {
         registry.sessionCountForStreamRole(stream.id, .source),
     );
 
-    const subscriber_stream_id = try srt.srt.formatStreamId(allocator, expected_key, .subscriber);
+    const subscriber_stream_id = try srt_adapter.formatStreamId(allocator, expected_key, .subscriber);
     defer allocator.free(subscriber_stream_id);
-    var subscriber_id = try srt.srt.parseStreamId(subscriber_stream_id);
+    var subscriber_id = try srt_adapter.parseStreamId(subscriber_stream_id);
     var playback = SrtRegistryBinding.init(&registry);
     const consumer = try playback.admit(&subscriber_id, 5);
     try std.testing.expectEqual(registry_mod.SessionRole.consumer, consumer.role);
@@ -308,12 +309,12 @@ test "SRT handshake session admits stream-id and drives registry lifecycle" {
         .stream_id = "camera-1",
     };
     const stream = try registry.createStream(.{ .key = stream_key }, 1);
-    const stream_id = try srt.srt.formatStreamId(allocator, stream_key, .publisher);
+    const stream_id = try srt_adapter.formatStreamId(allocator, stream_key, .publisher);
     defer allocator.free(stream_id);
-    var caller = try srt.srt_handshake.CallerHandshake.init(.{
+    var caller = try rivulet_srt.handshake.CallerHandshake.init(.{
         .caller_socket_id = 0x1111_1111,
         .initial_sequence = 100,
-        .maximum_transmission_unit = srt.srt.max_mtu,
+        .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
         .maximum_flow_window = 1_024,
         .stream_id = stream_id,
         .advertised_cipher = .none,
@@ -324,7 +325,7 @@ test "SRT handshake session admits stream-id and drives registry lifecycle" {
         .local_address = .{ 0x7f00_0001, 0, 0, 0 },
         .local_port = 9710,
         .advertised_cipher = .aes_128,
-        .maximum_transmission_unit = srt.srt.max_mtu,
+        .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
         .maximum_flow_window = 1_024,
         .cookie_secret = "srt-cookie-secret",
     });
@@ -342,7 +343,7 @@ test "SRT handshake session admits stream-id and drives registry lifecycle" {
     );
     defer induction_outcome.deinit(allocator);
     try std.testing.expect(!induction_outcome.established);
-    try std.testing.expectEqual(srt.srt_handshake.ListenerState.await_conclusion, listener_session.state());
+    try std.testing.expectEqual(rivulet_srt.handshake.ListenerState.await_conclusion, listener_session.state());
 
     var conclusion = (try caller.handleResponse(
         allocator,
@@ -361,7 +362,7 @@ test "SRT handshake session admits stream-id and drives registry lifecycle" {
     );
     defer established_outcome.deinit(allocator);
     try std.testing.expect(established_outcome.established);
-    try std.testing.expectEqual(srt.srt.StreamRole.publisher, established_outcome.admitted_role.?);
+    try std.testing.expectEqual(srt_adapter.StreamRole.publisher, established_outcome.admitted_role.?);
     try std.testing.expectEqual(
         registry_mod.StreamState.ready,
         registry.streamById(stream.id).?.state,
@@ -375,7 +376,7 @@ test "SRT handshake session admits stream-id and drives registry lifecycle" {
         300,
     );
     try std.testing.expect(confirmation == null);
-    try std.testing.expectEqual(srt.srt_handshake.CallerState.established, caller.state);
+    try std.testing.expectEqual(rivulet_srt.handshake.CallerState.established, caller.state);
     try listener_session.markLive(4);
     const registry_session_id = listener_session.binding.registry_session_id.?;
     const registry_session = registry.sessionById(registry_session_id).?;
@@ -414,20 +415,20 @@ test "SRT handshake session rejects conflicting source with DONE" {
         .stream_id = "rejected-source",
     };
     _ = try registry.createStream(.{ .key = stream_key }, 0);
-    const publisher_stream_id = try srt.srt.formatStreamId(
+    const publisher_stream_id = try srt_adapter.formatStreamId(
         allocator,
         stream_key,
         .publisher,
     );
     defer allocator.free(publisher_stream_id);
-    var publisher_id = try srt.srt.parseStreamId(publisher_stream_id);
+    var publisher_id = try srt_adapter.parseStreamId(publisher_stream_id);
     var active_source = SrtRegistryBinding.init(&registry);
     _ = try active_source.admit(&publisher_id, 1);
 
-    var caller = try srt.srt_handshake.CallerHandshake.init(.{
+    var caller = try rivulet_srt.handshake.CallerHandshake.init(.{
         .caller_socket_id = 0x1111_1111,
         .initial_sequence = 100,
-        .maximum_transmission_unit = srt.srt.max_mtu,
+        .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
         .maximum_flow_window = 1_024,
         .stream_id = publisher_stream_id,
         .advertised_cipher = .none,
@@ -438,7 +439,7 @@ test "SRT handshake session rejects conflicting source with DONE" {
         .local_address = .{ 0x7f00_0001, 0, 0, 0 },
         .local_port = 9710,
         .advertised_cipher = .none,
-        .maximum_transmission_unit = srt.srt.max_mtu,
+        .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
         .maximum_flow_window = 1_024,
         .cookie_secret = "rejection-cookie-secret",
     });
@@ -475,7 +476,7 @@ test "SRT handshake session rejects conflicting source with DONE" {
     try std.testing.expect(!rejected.established);
     try std.testing.expect(rejected.rejected);
     try std.testing.expectEqual(
-        srt.srt_handshake.ListenerState.rejected,
+        rivulet_srt.handshake.ListenerState.rejected,
         listener_session.state(),
     );
     const confirmation = try caller.handleResponse(
@@ -487,7 +488,7 @@ test "SRT handshake session rejects conflicting source with DONE" {
     );
     try std.testing.expect(confirmation == null);
     try std.testing.expectEqual(
-        srt.srt_handshake.CallerState.rejected,
+        rivulet_srt.handshake.CallerState.rejected,
         caller.state,
     );
     try std.testing.expectEqual(@as(usize, 1), registry.sessionCount());
@@ -524,13 +525,13 @@ test "SRT registry binding rolls back admission when stream update is denied" {
         .stream_id = "rollback-source",
     };
     const stream = try registry.createStream(.{ .key = stream_key }, 0);
-    const publisher_stream_id = try srt.srt.formatStreamId(
+    const publisher_stream_id = try srt_adapter.formatStreamId(
         allocator,
         stream_key,
         .publisher,
     );
     defer allocator.free(publisher_stream_id);
-    var publisher_id = try srt.srt.parseStreamId(publisher_stream_id);
+    var publisher_id = try srt_adapter.parseStreamId(publisher_stream_id);
 
     var policy_context: u8 = 0;
     registry.policy_context = &policy_context;

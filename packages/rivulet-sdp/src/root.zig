@@ -1,6 +1,7 @@
 //! Sans-I/O constrained SDP codecs used by Rivulet RTSP and WebRTC signaling.
 //! The package consolidates shared SDP syntax and types while keeping RTSP
-//! session descriptions and WebRTC WHIP/WHEP offers/answers explicit.
+//! session descriptions and WebRTC WHIP/WHEP offers/answers explicit under
+//! the `rtsp` and `webrtc` submodules.
 
 const types = @import("types.zig");
 
@@ -42,9 +43,3 @@ pub const CodecPreference = types.CodecPreference;
 pub const OfferOptions = types.OfferOptions;
 
 pub const parseRtpMap = types.parseRtpMap;
-
-pub const parseOffer = webrtc.parseOffer;
-pub const parseOfferWithPreference = webrtc.parseOfferWithPreference;
-pub const parseOfferWithOptions = webrtc.parseOfferWithOptions;
-pub const buildAnswer = webrtc.buildAnswer;
-pub const validateTrickleIceFragment = webrtc.validateTrickleIceFragment;

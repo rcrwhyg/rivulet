@@ -11,6 +11,7 @@ const metrics_source = @import("metrics_source.zig");
 const webrtc_http_signaling = @import("webrtc_http_signaling.zig");
 const webrtc_udp_listener = @import("webrtc_udp_listener.zig");
 const webrtc_session = @import("webrtc_session.zig");
+const rivulet_sdp = @import("rivulet_sdp");
 
 pub const HttpRequest = http.HttpRequest;
 pub const Response = http.Response;
@@ -1584,7 +1585,7 @@ const WebRtcRouteHandler = struct {
     pipeline: *media.Pipeline,
     tracks: []const media.Track,
     bindings: []const crypto.webrtc_rtp.Binding,
-    fingerprint: crypto.webrtc_sdp.Fingerprint,
+    fingerprint: rivulet_sdp.Fingerprint,
     keying_material: [56]u8,
     random: std.Random.DefaultPrng,
     created: usize = 0,
@@ -1672,7 +1673,7 @@ const RejectWebRtcFactory = struct {
 
 fn buildWebRtcRouteOffer(
     allocator: std.mem.Allocator,
-    fingerprint: crypto.webrtc_sdp.Fingerprint,
+    fingerprint: rivulet_sdp.Fingerprint,
 ) ![]u8 {
     const fingerprint_text = try fingerprint.format(allocator);
     defer allocator.free(fingerprint_text);
@@ -1697,7 +1698,7 @@ fn buildWebRtcRouteOffer(
 
 fn buildWebRtcPartialOffer(
     allocator: std.mem.Allocator,
-    fingerprint: crypto.webrtc_sdp.Fingerprint,
+    fingerprint: rivulet_sdp.Fingerprint,
 ) ![]u8 {
     const fingerprint_text = try fingerprint.format(allocator);
     defer allocator.free(fingerprint_text);
@@ -1747,7 +1748,7 @@ test "control API exposes WHIP and WHEP HTTP signaling resources" {
     for (&fingerprint_bytes, 0..) |*byte, index| {
         byte.* = @intCast(index);
     }
-    const fingerprint = crypto.webrtc_sdp.Fingerprint{
+    const fingerprint = rivulet_sdp.Fingerprint{
         .bytes = fingerprint_bytes,
     };
     var handler = WebRtcRouteHandler{

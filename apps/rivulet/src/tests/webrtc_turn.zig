@@ -4,13 +4,16 @@ const rivulet_net = @import("rivulet-net");
 const rivulet_media = @import("rivulet-media");
 const rivulet_server = @import("rivulet-server");
 const rivulet_crypto_transport = @import("rivulet-crypto-transport");
+const rivulet_stun = @import("rivulet_stun");
 const rivulet_observability = @import("rivulet-observability");
 const endpoints = @import("../endpoints.zig");
 const turn = @import("../services/turn.zig");
 const webrtc = @import("../services/webrtc.zig");
 const test_support = @import("webrtc_support.zig");
+const rivulet_sdp = @import("rivulet_sdp");
+const rivulet_dtls = @import("rivulet_dtls");
 
-const webrtc_stun = rivulet_crypto_transport.webrtc_stun;
+const webrtc_stun = rivulet_stun;
 const TurnRuntime = turn.TurnRuntime;
 const WebRtcRuntime = webrtc.WebRtcRuntime;
 const TurnLoopbackServer = test_support.TurnLoopbackServer;
@@ -113,7 +116,7 @@ test "configured WebRTC runtime relays ICE DTLS and SRTP over TURN" {
     try runtime.setTurnClient(&turn_runtime.client);
     try std.testing.expectEqual(@as(usize, 2), runtime.candidate_count);
     try std.testing.expectEqual(
-        rivulet_crypto_transport.webrtc_sdp.CandidateType.relayed,
+        rivulet_sdp.CandidateType.relayed,
         runtime.candidates[1].type,
     );
     const relayed_endpoint = runtime.candidates[1].endpoint;
@@ -137,7 +140,7 @@ test "configured WebRTC runtime relays ICE DTLS and SRTP over TURN" {
         32,
         webrtc_runtime_test_private_key_hex,
     );
-    var fingerprint: rivulet_crypto_transport.webrtc_sdp.Fingerprint = .{
+    var fingerprint: rivulet_sdp.Fingerprint = .{
         .bytes = undefined,
     };
     std.crypto.hash.sha2.Sha256.hash(
@@ -146,10 +149,10 @@ test "configured WebRTC runtime relays ICE DTLS and SRTP over TURN" {
         .{},
     );
     const suites = [_]u16{
-        rivulet_crypto_transport.webrtc_dtls_handshake.cipher_suite_ecdhe_ecdsa_aes_128_gcm_sha256,
+        rivulet_dtls.handshake.cipher_suite_ecdhe_ecdsa_aes_128_gcm_sha256,
     };
     const profiles = [_]u16{
-        rivulet_crypto_transport.webrtc_dtls_handshake.srtp_profile_aes_128_gcm,
+        rivulet_dtls.handshake.srtp_profile_aes_128_gcm,
     };
     const tracks = [_]rivulet_media.Track{
         rivulet_media.Track.init(1, .video, .h264, .rtp_h264, 90_000),
@@ -186,7 +189,7 @@ test "configured WebRTC runtime relays ICE DTLS and SRTP over TURN" {
         resource.answer,
         "typ relay generation 0\r\n",
     ) != null);
-    var answer = try rivulet_crypto_transport.webrtc_sdp.parseOffer(
+    var answer = try rivulet_sdp.webrtc.parseOffer(
         resource.answer,
         allocator,
     );
@@ -228,12 +231,12 @@ test "configured WebRTC runtime relays ICE DTLS and SRTP over TURN" {
                 .role = .client,
                 .local_random = webrtcRuntimeTestSequence(
                     0x20,
-                    rivulet_crypto_transport.webrtc_dtls_handshake.random_length,
+                    rivulet_dtls.handshake.random_length,
                 ),
                 .ephemeral_seed = webrtcRuntimeTestSequence(0x60, 32),
                 .cookie_secret = webrtcRuntimeTestSequence(
                     0x90,
-                    rivulet_crypto_transport.webrtc_dtls_hello.cookie_length,
+                    rivulet_dtls.hello.cookie_length,
                 ),
                 .cipher_suites = &suites,
                 .srtp_profiles = &profiles,

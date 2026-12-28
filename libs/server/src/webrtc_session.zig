@@ -4,8 +4,13 @@ const media = @import("rivulet-media");
 const registry_mod = @import("registry.zig");
 const model = @import("model.zig");
 const crypto = @import("rivulet-crypto-transport");
+const stun = @import("rivulet_stun");
 const observability = @import("rivulet-observability");
 const metrics_source = @import("metrics_source.zig");
+const rivulet_sdp = @import("rivulet_sdp");
+const rivulet_dtls = @import("rivulet_dtls");
+const rivulet_ice = @import("rivulet_ice");
+const rivulet_rtp = @import("rivulet_rtp");
 
 pub const RegistryError = model.PolicyHookError || core.Error || error{
     UnexpectedState,
@@ -24,7 +29,7 @@ pub const MetricsError = observability.PublicationError;
 pub const Config = struct {
     stream_id: core.StableId,
     media: crypto.webrtc_session.Config,
-    dtls: ?crypto.webrtc_dtls_handshake_state.Config = null,
+    dtls: ?rivulet_dtls.handshake_state.Config = null,
     data_channel: ?crypto.webrtc_datachannel.Config = null,
 };
 
@@ -249,9 +254,9 @@ pub const WebRtcRegistrySession = struct {
     pub fn handleBindingRequest(
         self: *WebRtcRegistrySession,
         input: []const u8,
-        source: crypto.webrtc_stun.Endpoint,
+        source: stun.Endpoint,
         now_ns: u64,
-    ) (crypto.webrtc_session.SessionError || RegistryError)!crypto.webrtc_ice_lite.BindingOutcome {
+    ) (crypto.webrtc_session.SessionError || RegistryError)!rivulet_ice.BindingOutcome {
         if (self.state != .offered and self.state != .ready) return error.UnexpectedState;
         const now_us = @divTrunc(now_ns, std.time.ns_per_us);
         const outcome = self.media.handleBindingRequest(input, source, now_us) catch |err| {
@@ -437,7 +442,7 @@ pub const WebRtcRegistrySession = struct {
         self: *WebRtcRegistrySession,
         allocator: std.mem.Allocator,
         track_id: u16,
-        packet: @import("rivulet-protocols").rtsp.rtp.Outbound,
+        packet: rivulet_rtp.Outbound,
     ) crypto.webrtc_session.SessionError![]u8 {
         if (self.state != .ready) return error.UnexpectedState;
         return self.media.protectOutboundRtp(allocator, track_id, packet);
@@ -532,7 +537,7 @@ pub const WebRtcRegistrySession = struct {
     pub fn protectTwcc(
         self: *WebRtcRegistrySession,
         allocator: std.mem.Allocator,
-        header: crypto.webrtc_twcc.Header,
+        header: rivulet_rtp.rtcp.twcc.Header,
         statuses: []const u2,
     ) crypto.webrtc_session.SessionError![]u8 {
         if (self.state != .ready) return error.UnexpectedState;
@@ -605,14 +610,14 @@ pub const WebRtcRegistrySession = struct {
     pub fn pollRtcpSchedule(
         self: *WebRtcRegistrySession,
         now_us: u64,
-    ) crypto.webrtc_session.SessionError!crypto.webrtc_rtcp_schedule.Due {
+    ) crypto.webrtc_session.SessionError!rivulet_rtp.rtcp_schedule.Due {
         if (self.state != .ready) return error.UnexpectedState;
         return self.media.pollRtcpSchedule(now_us);
     }
 
     pub fn noteKeyframeFeedback(
         self: *WebRtcRegistrySession,
-        summary: crypto.webrtc_rtcp_feedback.Summary,
+        summary: rivulet_rtp.rtcp.feedback.Summary,
         now_us: u64,
     ) crypto.webrtc_session.SessionError!void {
         if (self.state != .ready) return error.UnexpectedState;
@@ -621,7 +626,7 @@ pub const WebRtcRegistrySession = struct {
 
     pub fn requestKeyframe(
         self: *WebRtcRegistrySession,
-        kind: crypto.webrtc_keyframe.Kind,
+        kind: rivulet_rtp.keyframe.Kind,
         now_us: u64,
     ) crypto.webrtc_session.SessionError!void {
         if (self.state != .ready) return error.UnexpectedState;
@@ -630,7 +635,7 @@ pub const WebRtcRegistrySession = struct {
 
     pub fn takeRemoteKeyframeRequest(
         self: *WebRtcRegistrySession,
-    ) ?crypto.webrtc_keyframe.Kind {
+    ) ?rivulet_rtp.keyframe.Kind {
         return self.media.takeRemoteKeyframeRequest();
     }
 
@@ -645,7 +650,7 @@ pub const WebRtcRegistrySession = struct {
     pub fn pollKeyframeRequest(
         self: *WebRtcRegistrySession,
         now_us: u64,
-    ) crypto.webrtc_session.SessionError!?crypto.webrtc_keyframe.Kind {
+    ) crypto.webrtc_session.SessionError!?rivulet_rtp.keyframe.Kind {
         if (self.state != .ready) return error.UnexpectedState;
         return self.media.pollKeyframeRequest(now_us);
     }
@@ -665,7 +670,7 @@ pub const WebRtcRegistrySession = struct {
 
     pub fn noteTwccFeedback(
         self: *WebRtcRegistrySession,
-        summary: crypto.webrtc_twcc.Summary,
+        summary: rivulet_rtp.rtcp.twcc.Summary,
     ) crypto.webrtc_session.SessionError!void {
         if (self.state != .ready) return error.UnexpectedState;
         return self.media.noteTwccFeedback(summary);
@@ -952,8 +957,8 @@ fn setSessionGauge(
     try metrics.setGauge(name, help, value);
 }
 
-fn fingerprint(seed: u8) crypto.webrtc_sdp.Fingerprint {
-    var value: crypto.webrtc_sdp.Fingerprint = .{ .bytes = undefined };
+fn fingerprint(seed: u8) rivulet_sdp.Fingerprint {
+    var value: rivulet_sdp.Fingerprint = .{ .bytes = undefined };
     for (&value.bytes, 0..) |*byte, index| byte.* = seed +% @as(u8, @intCast(index));
     return value;
 }
@@ -973,8 +978,8 @@ const offer_sdp = "v=0\r\n" ++
     "a=rtcp-mux\r\n" ++
     "a=rtpmap:96 H264/90000\r\n";
 
-fn testTransaction(value: u8) [crypto.webrtc_stun.transaction_id_length]u8 {
-    var transaction: [crypto.webrtc_stun.transaction_id_length]u8 = @splat(value);
+fn testTransaction(value: u8) [stun.transaction_id_length]u8 {
+    var transaction: [stun.transaction_id_length]u8 = @splat(value);
     transaction[0] = value;
     transaction[11] = value +% 1;
     return transaction;
@@ -1004,7 +1009,7 @@ test "WebRTC registry session maps WHIP and WHEP roles and lifecycle" {
     const bindings = [_]crypto.webrtc_rtp.Binding{
         .{ .track_id = 1, .payload_type = 96, .clock_rate = 90_000 },
     };
-    var exported = try crypto.webrtc_dtls_srtp.createExportedKeyingMaterial(
+    var exported = try rivulet_dtls.dtls_srtp.createExportedKeyingMaterial(
         allocator,
         .aes_128_gcm,
     );
@@ -1047,24 +1052,24 @@ test "WebRTC registry session maps WHIP and WHEP roles and lifecycle" {
     try std.testing.expectEqual(registry_mod.SessionRole.source, source_session.role);
     try std.testing.expectEqual(registry_mod.SessionProtocol.webrtc, source_session.protocol);
 
-    var builder = try crypto.webrtc_stun.Builder.init(
+    var builder = try stun.Builder.init(
         allocator,
         .request,
         .binding,
         testTransaction(1),
     );
     defer builder.deinit();
-    try builder.addText(crypto.webrtc_stun.attribute_username, "localufrag:remoteufrag");
+    try builder.addText(stun.attribute_username, "localufrag:remoteufrag");
     var priority: [4]u8 = undefined;
     std.mem.writeInt(u32, &priority, 1234567, .big);
-    try builder.addAttribute(crypto.webrtc_stun.attribute_priority, &priority);
+    try builder.addAttribute(stun.attribute_priority, &priority);
     var tie_breaker: [8]u8 = undefined;
     std.mem.writeInt(u64, &tie_breaker, 0x1234_5678_9abc_def0, .big);
     try builder.addAttribute(
-        crypto.webrtc_stun.attribute_ice_controlling,
+        stun.attribute_ice_controlling,
         &tie_breaker,
     );
-    try builder.addAttribute(crypto.webrtc_stun.attribute_use_candidate, &.{});
+    try builder.addAttribute(stun.attribute_use_candidate, &.{});
     try builder.addMessageIntegrity("localicepassword");
     try builder.addFingerprint();
     const request = try builder.finish();
@@ -1173,8 +1178,8 @@ fn dtlsTestDecodeFixed(comptime length: usize, hex: []const u8) ![length]u8 {
     return buffer;
 }
 
-fn dtlsTestTransaction(value: u8) [crypto.webrtc_stun.transaction_id_length]u8 {
-    var transaction: [crypto.webrtc_stun.transaction_id_length]u8 = @splat(value);
+fn dtlsTestTransaction(value: u8) [stun.transaction_id_length]u8 {
+    var transaction: [stun.transaction_id_length]u8 = @splat(value);
     transaction[0] = value;
     transaction[transaction.len - 1] = value +% 1;
     return transaction;
@@ -1182,7 +1187,7 @@ fn dtlsTestTransaction(value: u8) [crypto.webrtc_stun.transaction_id_length]u8 {
 
 fn dtlsBuildOfferSdp(
     allocator: std.mem.Allocator,
-    fp: crypto.webrtc_sdp.Fingerprint,
+    fp: rivulet_sdp.Fingerprint,
     ufrag: []const u8,
     password: []const u8,
 ) ![]u8 {
@@ -1225,14 +1230,14 @@ fn dtlsBuildBindingRequest(
         "{s}:{s}",
         .{ local_ufrag, remote_ufrag },
     );
-    var builder = try crypto.webrtc_stun.Builder.init(
+    var builder = try stun.Builder.init(
         allocator,
         .request,
         .binding,
         dtlsTestTransaction(transaction_value),
     );
     defer builder.deinit();
-    try builder.addText(crypto.webrtc_stun.attribute_username, username);
+    try builder.addText(stun.attribute_username, username);
     var priority: [4]u8 = undefined;
     std.mem.writeInt(
         u32,
@@ -1240,7 +1245,7 @@ fn dtlsBuildBindingRequest(
         1_000_000 + @as(u32, transaction_value),
         .big,
     );
-    try builder.addAttribute(crypto.webrtc_stun.attribute_priority, &priority);
+    try builder.addAttribute(stun.attribute_priority, &priority);
     var tie_breaker: [8]u8 = undefined;
     std.mem.writeInt(
         u64,
@@ -1249,10 +1254,10 @@ fn dtlsBuildBindingRequest(
         .big,
     );
     try builder.addAttribute(
-        crypto.webrtc_stun.attribute_ice_controlling,
+        stun.attribute_ice_controlling,
         &tie_breaker,
     );
-    try builder.addAttribute(crypto.webrtc_stun.attribute_use_candidate, &.{});
+    try builder.addAttribute(stun.attribute_use_candidate, &.{});
     try builder.addMessageIntegrity(local_password);
     try builder.addFingerprint();
     return builder.finish();
@@ -1269,13 +1274,13 @@ test "WebRTC registry session completes DTLS handshake and routes SRTP media" {
         dtls_test_certificate_hex,
     );
     const private_key = try dtlsTestDecodeFixed(32, dtls_test_private_key_hex);
-    const peer_fingerprint = crypto.webrtc_sdp.Fingerprint{
+    const peer_fingerprint = rivulet_sdp.Fingerprint{
         .bytes = try dtlsTestDecodeFixed(32, dtls_test_fingerprint_hex),
     };
     const suites = [_]u16{
-        crypto.webrtc_dtls_handshake.cipher_suite_ecdhe_ecdsa_aes_128_gcm_sha256,
+        rivulet_dtls.handshake.cipher_suite_ecdhe_ecdsa_aes_128_gcm_sha256,
     };
-    const profiles = [_]u16{crypto.webrtc_dtls_handshake.srtp_profile_aes_128_gcm};
+    const profiles = [_]u16{rivulet_dtls.handshake.srtp_profile_aes_128_gcm};
 
     var event_random = std.Random.DefaultPrng.init(4001);
     var events = @import("rivulet-observability").EventBus.init(
@@ -1329,11 +1334,11 @@ test "WebRTC registry session completes DTLS handshake and routes SRTP media" {
         .tracks = &tracks,
         .bindings = &bindings,
     };
-    const server_dtls_config = crypto.webrtc_dtls_handshake_state.Config{
+    const server_dtls_config = rivulet_dtls.handshake_state.Config{
         .role = .server,
-        .local_random = dtlsTestSequence(0x10, crypto.webrtc_dtls_handshake.random_length),
+        .local_random = dtlsTestSequence(0x10, rivulet_dtls.handshake.random_length),
         .ephemeral_seed = dtlsTestSequence(0x40, 32),
-        .cookie_secret = dtlsTestSequence(0x70, crypto.webrtc_dtls_hello.cookie_length),
+        .cookie_secret = dtlsTestSequence(0x70, rivulet_dtls.hello.cookie_length),
         .cipher_suites = &suites,
         .srtp_profiles = &profiles,
         .local_certificate_der = certificate,
@@ -1361,9 +1366,9 @@ test "WebRTC registry session completes DTLS handshake and routes SRTP media" {
         .tracks = &tracks,
         .bindings = &bindings,
     };
-    const client_dtls_config = crypto.webrtc_dtls_handshake_state.Config{
+    const client_dtls_config = rivulet_dtls.handshake_state.Config{
         .role = .client,
-        .local_random = dtlsTestSequence(0x20, crypto.webrtc_dtls_handshake.random_length),
+        .local_random = dtlsTestSequence(0x20, rivulet_dtls.handshake.random_length),
         .ephemeral_seed = dtlsTestSequence(0x60, 32),
         .cipher_suites = &suites,
         .srtp_profiles = &profiles,
