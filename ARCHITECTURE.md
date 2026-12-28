@@ -1,6 +1,9 @@
 # Rivulet architecture
 
-Rivulet is a pure-Zig media server and library family.
+Rivulet is a media server and library family implemented primarily in Zig.
+Zig standard-library and Zig-ecosystem solutions are preferred; approved
+cross-platform dependencies, including statically linked C libraries, are
+allowed only when they satisfy ADR 0013 and `policy/deny.toml`.
 
 ## Layers
 
@@ -400,12 +403,15 @@ and external ONVIF device/VMS certification remains unverified.
 3. Transport adapters own sockets and event-loop concerns.
 4. Media ownership is explicit and testable.
 5. No protocol module may directly depend on a socket implementation.
-6. Runtime dependencies must be pure Zig.
+6. Runtime dependencies prefer Zig and Zig-ecosystem implementations.
+   Approved cross-platform dependencies, including statically linked C
+   libraries, are allowed when they satisfy ADR 0013 and the deny policy.
 7. Public package names describe protocols or capabilities, never internal
    layer words such as `wire`, `codec` or `core`; dependency boundaries are
    enforced by policy and CI.
-8. `std.crypto` is the sole base cryptographic primitive provider; TLS server
-   selection remains deferred.
+8. Cryptographic and TLS dependencies prefer `std.crypto` first, then the Zig
+   ecosystem, then approved C libraries after security review. TLS server
+   selection remains deferred until a concrete feature requires it.
 9. Shared package versions remain `0.x.y` and published tags/assets are
    immutable.
 

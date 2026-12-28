@@ -6,17 +6,20 @@ these settings in GitHub.
 
 ## Branch protection for `main`
 
-- Protect the `main` branch and block force pushes and deletion.
-- Require pull requests and at least one review from a code owner.
-- Dismiss stale approvals after new commits.
-- Require approval of the latest reviewable changes.
+- Protect `main` and block force pushes and deletion.
+- Require pull requests for all changes to `main`; direct pushes are not part
+  of the normal workflow.
+- Keep the repository owner as the final merge authority and designated
+  pull-request bypass actor. Required approvals and code-owner approval are
+  not enforced while the project has a single owner, so review requirements
+  cannot block the owner. Reviews remain welcome for external contributions.
+- Require branches to be up to date before merging.
 - Require status checks from the CI workflow before merging, including:
   - formatting;
   - pre-commit equivalent checks;
   - typos;
   - package structure audit;
-  - dependency deny audit;
-  - pure-Zig policy;
+  - license, dependency and native-source deny audit;
   - Linux and macOS root tests;
   - existing Linux root cross-target builds;
   - independent package formatting, tests and builds on Linux;
@@ -32,9 +35,8 @@ these settings in GitHub.
   available as an optional manual portability target through
   `scripts/check_packages.zig -- --target x86_64-freebsd` and is not a
   required CI context.
-- Require branches to be up to date before merging.
-- Require linear history and signed commits where available.
-- Restrict bypass permissions to designated maintainers.
+- Require linear history and signed commits.
+- Restrict bypass permissions to the repository owner.
 
 ## Tag Ruleset for package releases
 
@@ -55,6 +57,9 @@ these settings in GitHub.
 - Require Dependabot alerts and security updates for Actions dependencies.
 - Re-run CI when a pinned action SHA changes and update the version comment in
   the same review.
+- When an approved third-party action SHA changes, update the repository
+  selected-actions allowlist to the same full SHA before merging the workflow
+  update.
 - Do not store long-lived repository release credentials as workflow secrets
   when the scoped `GITHUB_TOKEN` is sufficient.
 
@@ -74,9 +79,10 @@ pin the complete commit SHA, keep the reviewed tag comment and pass full CI.
 ## Protected release environment
 
 - Create an Environment named `package-release`.
-- Require manual approval from an administrator or designated release
-  reviewer.
-- Prevent self-review when the GitHub subscription tier supports it.
+- Require manual approval in the `package-release` environment.
+- Keep the repository owner as the primary release reviewer. The owner may
+  approve their own deployment; additional reviewers may be delegated while
+  the owner retains final release authority.
 - Restrict deployment branches and tags to protected `main` and
   `rivulet-*-v*` tags.
 - Disable administrator bypass where possible.
@@ -85,7 +91,7 @@ pin the complete commit SHA, keep the reviewed tag comment and pass full CI.
 
 ## Release immutability
 
-- Enable release immutability if available for the repository.
+- Release immutability is enabled for the repository.
 - Never edit or overwrite uploaded release assets.
 - Never reuse, move or delete a published version tag.
 - The release workflow uploads `SHA256SUMS`,
@@ -107,3 +113,6 @@ After changing repository settings, verify:
 6. A published release cannot have assets overwritten by a rerun.
 7. A CI run produces the four grouped job contexts above and only one
    GitHub-hosted macOS job.
+8. A commit signed with the registered SSH key is shown as Verified on GitHub.
+9. The repository owner can merge a green pull request and approve a
+   `package-release` deployment without another maintainer.

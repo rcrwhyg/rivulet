@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted; amended by ADR 0006, ADR 0007, ADR 0008 and ADR 0009.
+Accepted; amended by ADR 0006, ADR 0007, ADR 0008, ADR 0009 and ADR 0013.
 
 ## Context
 
@@ -61,9 +61,13 @@ generic shared libraries:
 
 ## Shared-core engineering rules
 
-- Shared library cores remain pure Zig, sans-I/O, owned explicitly, and free
-  of third-party C/C++ runtime dependencies.
-- `std.crypto` is the sole base cryptographic primitive provider; see ADR 0008.
+- Shared library cores remain sans-I/O and owned explicitly. Zig is the
+  preferred implementation; approved cross-platform external dependencies,
+  including statically linked C libraries, are allowed only under ADR 0013
+  and the deny policy in `policy/deny.toml`.
+- Cryptographic and TLS primitives prefer `std.crypto` and the Zig ecosystem;
+  approved C libraries may supplement them after the security review required
+  by ADR 0008 and ADR 0013.
 - Accept explicit allocators, timestamps/clocks and randomness; bound queues,
   buffers, tables and loops; return owned or explicitly borrowed slices.
 - Avoid forcing `rivulet-config`, `rivulet-observability`, `rivulet-server`,
@@ -97,6 +101,9 @@ generic shared libraries:
 
 - All Rivulet libraries remain `Apache-2.0 OR MIT`.
 - Package archives must include the applicable license and notice files.
+- Every external dependency must be recorded in `THIRD_PARTY_NOTICES.md` and
+  `policy/deny.toml`, with its license text, fixed source hash, supported
+  platforms and linkage checked by the deny audit before publication.
 - External consumers validate the package boundary; they do not dictate
   Rivulet's server APIs. A package can be consumed after it has a ready,
   documented release.

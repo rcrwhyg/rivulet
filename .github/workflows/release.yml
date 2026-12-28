@@ -37,7 +37,7 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: 0.17.1
-      - name: Structure and dependency policy
+      - name: Structure, license and dependency policy
         run: |
           zig run scripts/check_repository.zig -- structure
           zig run scripts/check_repository.zig -- deny
