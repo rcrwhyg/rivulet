@@ -1,6 +1,7 @@
 const std = @import("std");
 const dtls_pkg = @import("rivulet_dtls");
 const dtls_handshake = dtls_pkg.handshake_state;
+const dtls_srtp = @import("webrtc_dtls_srtp.zig");
 const webrtc_session = @import("webrtc_session.zig");
 const sdp = @import("webrtc_sdp.zig");
 const stun = @import("webrtc_stun.zig");
@@ -147,7 +148,10 @@ pub const WebRtcDtlsTransport = struct {
         if (config.media.security != null) return error.InvalidConfig;
         const remote_fingerprint = config.media.remote_fingerprint orelse
             return error.InvalidConfig;
-        if (!remote_fingerprint.eql(config.dtls.expected_peer_fingerprint)) {
+        if (!dtls_srtp.matchesSdpFingerprint(
+            config.dtls.expected_peer_fingerprint,
+            remote_fingerprint,
+        )) {
             return error.InvalidConfig;
         }
         try config.media.validate();
@@ -498,7 +502,9 @@ pub const WebRtcDtlsTransport = struct {
     }
 
     pub fn verifiedPeerFingerprint(self: *const WebRtcDtlsTransport) ?sdp.Fingerprint {
-        return self.handshake.verifiedPeerFingerprint();
+        const fingerprint = self.handshake.verifiedPeerFingerprint() orelse
+            return null;
+        return .{ .bytes = fingerprint.bytes };
     }
 
     pub fn nextTimerDeadlineUs(self: *const WebRtcDtlsTransport) ?u64 {
@@ -874,7 +880,9 @@ test "WebRTC DTLS transport installs SRTP keys and routes media after handshake"
         .srtp_profiles = &profiles,
         .local_certificate_der = server_certificate,
         .local_private_key = server_key,
-        .expected_peer_fingerprint = client_fingerprint,
+        .expected_peer_fingerprint = dtls_srtp.fromSdpFingerprint(
+            client_fingerprint,
+        ),
         .peer_context = "client",
         .now_unix_seconds = test_now_unix_seconds,
         .renegotiation = .{
@@ -890,7 +898,9 @@ test "WebRTC DTLS transport installs SRTP keys and routes media after handshake"
         .srtp_profiles = &profiles,
         .local_certificate_der = client_certificate,
         .local_private_key = client_key,
-        .expected_peer_fingerprint = server_fingerprint,
+        .expected_peer_fingerprint = dtls_srtp.fromSdpFingerprint(
+            server_fingerprint,
+        ),
         .now_unix_seconds = test_now_unix_seconds,
         .renegotiation = .{
             .local_random = testSequence(0x90, dtls_protocol.random_length),
@@ -923,7 +933,9 @@ test "WebRTC DTLS transport installs SRTP keys and routes media after handshake"
         }),
     );
     var invalid_dtls = server_dtls_config;
-    invalid_dtls.expected_peer_fingerprint = server_fingerprint;
+    invalid_dtls.expected_peer_fingerprint = dtls_srtp.fromSdpFingerprint(
+        server_fingerprint,
+    );
     try std.testing.expectError(
         error.InvalidConfig,
         WebRtcDtlsTransport.init(allocator, random.random(), .{

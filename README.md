@@ -57,34 +57,34 @@ certification remain separate blocked gates.
 
 ## Shared packages
 
-Fifteen pure-protocol packages live under `packages/rivulet-*`.
+Twelve pure-protocol packages live under `packages/rivulet-*`.
 They have independent manifests, tests, changelogs, licenses, notices and
 provenance records, and each must pass Linux/macOS tests plus Windows and
 FreeBSD cross-compilation.
 
 | Package | Scope |
 | --- | --- |
-| `rivulet-rtp` | RFC 3550 RTP, RFC 5285 extensions/maps and RFC 4588 RTX helpers |
-| `rivulet-rtcp` | RFC 3550 RTCP, feedback and TWCC wire codecs |
-| `rivulet-rtp-analysis` | Stateful scheduling, bandwidth, keyframe and RTX suppression controllers |
+| `rivulet-rtp` | Complete RTP/RTCP transport: RFC 3550 RTP and RTCP, feedback, TWCC, RFC 5285 extensions/maps, RFC 4588 RTX and stateful controllers |
 | `rivulet-rtp-h264` | RFC 6184 H.264 RTP payload and Annex B access-unit structure |
 | `rivulet-sdp` | Structured SDP types and constrained WebRTC/RTSP codecs |
 | `rivulet-stun` | RFC 5389/8489 STUN wire codec |
 | `rivulet-ice` | Bounded server-side ICE-lite binding and nomination state |
-| `rivulet-turn` | TURN wire and client submodules |
-| `rivulet-turn-server` | TURN UDP/TCP allocation and relay policy core |
+| `rivulet-turn` | TURN attributes, framing, client control and server allocation policy |
 | `rivulet-srtp` | RFC 7714 AES-GCM SRTP/SRTCP transforms |
 | `rivulet-dtls` | DTLS 1.2 core and DTLS-SRTP keying contract |
 | `rivulet-rtmp` | RTMP handshake, chunk, AMF0 and command core |
 | `rivulet-rtsp` | RTSP messages, transport, interleaved framing and session state |
-| `rivulet-srt` | SRT wire, handshake, AES-CTR, flow, TSBPD and congestion core |
+| `rivulet-srt` | SRT framing, handshake, AES-CTR, flow, TSBPD and congestion core |
 | `rivulet-sip` | RFC 3261 SIP messages, Digest authentication and transactions |
 
 All packages remain at `0.0.0-dev`. Development manifests may use canonical
 workspace sibling paths; release audits reject path, Git and submodule
-dependencies and require approved URL plus fixed hash entries. Five approved
-names are intentionally not created until a concrete consumer boundary
-justifies them; see
+dependencies and require approved URL plus fixed hash entries. Public packages
+must represent complete Rivulet Media Server capabilities with a real
+decoupling benefit; external consumers do not define the package catalog and
+no speculative names are pre-approved. See
+[`docs/adr/0012-package-scope-and-capability-boundaries.md`](docs/adr/0012-package-scope-and-capability-boundaries.md)
+and
 [`docs/governance/package-extraction-status.md`](docs/governance/package-extraction-status.md).
 
 ## Workspace layout

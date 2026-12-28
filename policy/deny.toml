@@ -6,28 +6,29 @@ package_directory_prefix = "packages/rivulet-"
 package_symbol_prefix = "rivulet_"
 package_module_prefix = "rivulet_"
 
-forbidden_package_tokens = ["wire", "codec", "core"]
+forbidden_package_tokens = [
+  "wire",
+  "codec",
+  "core",
+  "common",
+  "shared",
+  "util",
+  "tool",
+  "misc",
+]
 
 approved_packages = [
   "rivulet-rtp",
-  "rivulet-rtcp",
-  "rivulet-rtp-analysis",
+  "rivulet-rtp-h264",
   "rivulet-sdp",
-  "rivulet-sdp-negotiation",
   "rivulet-stun",
   "rivulet-ice",
-  "rivulet-ice-agent",
   "rivulet-turn",
-  "rivulet-turn-client",
-  "rivulet-turn-server",
-  "rivulet-rtp-h264",
+  "rivulet-srtp",
+  "rivulet-dtls",
   "rivulet-rtsp",
   "rivulet-rtmp",
-  "rivulet-rtmp-session",
   "rivulet-srt",
-  "rivulet-srt-session",
-  "rivulet-dtls",
-  "rivulet-srtp",
   "rivulet-sip",
 ]
 
@@ -35,24 +36,16 @@ approved_packages = [
 # on the Zig standard library and other approved pure protocol packages.
 pure_protocol_packages = [
   "rivulet-rtp",
-  "rivulet-rtcp",
-  "rivulet-rtp-analysis",
+  "rivulet-rtp-h264",
   "rivulet-sdp",
-  "rivulet-sdp-negotiation",
   "rivulet-stun",
   "rivulet-ice",
-  "rivulet-ice-agent",
   "rivulet-turn",
-  "rivulet-turn-client",
-  "rivulet-turn-server",
-  "rivulet-rtp-h264",
+  "rivulet-srtp",
+  "rivulet-dtls",
   "rivulet-rtsp",
   "rivulet-rtmp",
-  "rivulet-rtmp-session",
   "rivulet-srt",
-  "rivulet-srt-session",
-  "rivulet-dtls",
-  "rivulet-srtp",
   "rivulet-sip",
 ]
 

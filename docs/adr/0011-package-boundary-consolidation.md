@@ -4,6 +4,10 @@
 
 Accepted
 
+Amended by ADR 0012: the 15-package freeze and `rivulet_turn.wire` submodule
+naming are superseded by the 12-package capability set and explicit
+`client`/`server`/`attributes`/`framing` submodules.
+
 ## Context
 
 All shared packages currently live in one monorepo. The initial extraction

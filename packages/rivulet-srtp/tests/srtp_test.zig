@@ -1,7 +1,7 @@
 const std = @import("std");
 const srtp = @import("rivulet_srtp");
 const rtp = @import("rivulet_rtp");
-const rtcp = @import("rivulet_rtcp");
+const rtcp = rtp.rtcp;
 
 fn rtpIv(
     salt: [srtp.salt_length]u8,

@@ -1,7 +1,8 @@
 const std = @import("std");
-const rtcp = @import("rivulet_rtcp");
+const rtp = @import("rivulet_rtp");
+const rtcp = rtp.rtcp;
 
-test "rivulet_rtcp encodes and decodes a package compound" {
+test "rivulet_rtp.rtcp encodes and decodes a package compound" {
     const wire = try rtcp.encodeCompound(std.testing.allocator, &.{
         .{ .receiver_report = .{
             .sender_ssrc = 0x11111111,
@@ -11,7 +12,7 @@ test "rivulet_rtcp encodes and decodes a package compound" {
             .source_ssrc = 0x22222222,
             .chunks = &.{.{
                 .source_ssrc = 0x22222222,
-                .items = &.{.{ .type = 1, .text = "rivulet-rtcp" }},
+                .items = &.{.{ .type = 1, .text = "rivulet-rtp.rtcp" }},
             }},
         } },
         .{ .application = .{
@@ -30,7 +31,7 @@ test "rivulet_rtcp encodes and decodes a package compound" {
         compound.packets[0].receiver_report.sender_ssrc,
     );
     try std.testing.expectEqualStrings(
-        "rivulet-rtcp",
+        "rivulet-rtp.rtcp",
         compound.packets[1].source_description.chunks[0].items[0].text,
     );
     try std.testing.expectEqualStrings(
@@ -39,7 +40,7 @@ test "rivulet_rtcp encodes and decodes a package compound" {
     );
 }
 
-test "rivulet_rtcp exposes the exact RR wire vector" {
+test "rivulet_rtp.rtcp exposes the exact RR wire vector" {
     const wire = try rtcp.encodeCompound(std.testing.allocator, &.{
         .{ .receiver_report = .{
             .sender_ssrc = 0x11111111,
@@ -68,7 +69,7 @@ test "rivulet_rtcp exposes the exact RR wire vector" {
     );
 }
 
-test "rivulet_rtcp feedback and TWCC share the package boundary" {
+test "rivulet_rtp.rtcp feedback and TWCC share the package boundary" {
     const allocator = std.testing.allocator;
     const pli = try rtcp.feedback.encodePli(allocator, 1, 2);
     defer allocator.free(pli);

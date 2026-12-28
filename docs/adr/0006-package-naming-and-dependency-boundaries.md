@@ -49,6 +49,10 @@ implementation.
    Amended by ADR 0011: `rivulet-dtls-srtp` and `rivulet-rtsp-session` are
    retired as public package names and consolidated into `rivulet-dtls` and
    `rivulet-rtsp` respectively.
+
+   Further amended by ADR 0012: the active public package set is reduced to
+   12 packages and speculative uncreated names are removed from the active
+   registry.
 4. The `-wire` suffix is cancelled. Public package names must not use `wire`,
    `codec`, `core`, or similar internal layer words as a hyphen-delimited name
    component.

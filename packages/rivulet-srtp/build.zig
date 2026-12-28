@@ -8,10 +8,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).module("rivulet_rtp");
-    const rtcp = b.dependency("rivulet_rtcp", .{
-        .target = target,
-        .optimize = optimize,
-    }).module("rivulet_rtcp");
 
     const srtp = b.addModule("rivulet_srtp", .{
         .root_source_file = b.path("src/root.zig"),
@@ -19,7 +15,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{
             .{ .name = "rivulet_rtp", .module = rtp },
-            .{ .name = "rivulet_rtcp", .module = rtcp },
         },
     });
 
@@ -40,7 +35,6 @@ pub fn build(b: *std.Build) void {
         .imports = &.{
             .{ .name = "rivulet_srtp", .module = srtp },
             .{ .name = "rivulet_rtp", .module = rtp },
-            .{ .name = "rivulet_rtcp", .module = rtcp },
         },
     });
     const integration_tests = b.addTest(.{ .root_module = integration });

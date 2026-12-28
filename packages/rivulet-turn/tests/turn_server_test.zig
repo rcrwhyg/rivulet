@@ -1,7 +1,7 @@
 const std = @import("std");
-const turn_server = @import("rivulet_turn_server");
 const stun = @import("rivulet_stun");
 const turn = @import("rivulet_turn");
+const turn_server = turn.server;
 
 fn endpointsEqual(left: stun.Endpoint, right: stun.Endpoint) bool {
     return left.port == right.port and left.address.eql(right.address);

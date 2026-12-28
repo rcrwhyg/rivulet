@@ -1,14 +1,14 @@
 # rivulet_srtp
 
 `rivulet-srtp` is a standalone pure-Zig, sans-I/O SRTP/SRTCP transform package.
-It depends only on the Zig standard library and the approved `rivulet-rtp` and
-`rivulet-rtcp` packages.
+It depends only on the Zig standard library and the approved `rivulet-rtp`
+package.
 
 ## Scope
 
 - AES-128-GCM and AES-256-GCM SRTP RTP protection and unprotection;
 - AES-128-GCM and AES-256-GCM SRTCP compound packet protection and
-  unprotection;
+  unprotection, using `rivulet_rtp.rtcp` for compound RTCP validation;
 - RFC 7714 IV layout and explicit RTP/SRTCP authentication tags; SRTCP uses
   `first 8 RTCP bytes || ciphertext || tag || ESRTCP(E|index)` as required by
   RFC 7714 Section 9.2;
@@ -25,11 +25,11 @@ keys and unique packet sequence/index tuples. `SrtpRtpContext` and
 ## Dependency status
 
 `rivulet-srtp` is at development version `0.0.0-dev`. Its development manifest
-uses canonical workspace sibling paths `../rivulet-rtp` and `../rivulet-rtcp`,
-accepted only by the development dependency audit. The release audit rejects
-all `.path` dependencies; before any formal release, both dependencies must be
-pinned through approved immutable URL plus fixed Zig package hash entries. No
-tag or release is currently created.
+uses the canonical workspace sibling path `../rivulet-rtp`, accepted only by
+the development dependency audit. The release audit rejects all `.path`
+dependencies; before any formal release, `rivulet-rtp` must be pinned through
+an approved immutable URL plus fixed Zig package hash entry. No tag or release
+is currently created.
 
 ## API
 

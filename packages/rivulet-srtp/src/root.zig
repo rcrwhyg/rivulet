@@ -1,6 +1,6 @@
 const std = @import("std");
 const rtp = @import("rivulet_rtp");
-const rtcp = @import("rivulet_rtcp");
+const rtcp = rtp.rtcp;
 
 /// Bounded AES-128-GCM/AES-256-GCM SRTP and SRTCP transforms for one direction.
 /// Inbound RTP uses a bounded sliding replay window and supports in-window

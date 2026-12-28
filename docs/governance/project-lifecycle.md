@@ -51,9 +51,13 @@ the project backlog:
   certification, physical/external ONVIF Profile S device/VMS or approved
   third-party client certification, remote GitHub rules and formal releases
   (explicit human instruction).
-- **Approved names intentionally not created:** `rivulet-sdp-negotiation`,
-  `rivulet-ice-agent`, `rivulet-turn-client`, `rivulet-rtmp-session`,
-  `rivulet-srt-session`. Each has a registry entry and a review trigger.
+- **No speculative package names:** the active registry contains only the 12
+  packages in ADR 0012. Earlier names such as `rivulet-sdp-negotiation`,
+  `rivulet-ice-agent`, `rivulet-turn-client`, `rivulet-rtmp-session` and
+  `rivulet-srt-session` are retired rather than pre-approved; capabilities
+  remain with their owning package (`rivulet-sdp`, `rivulet-ice`,
+  `rivulet-turn`, `rivulet-rtmp` and `rivulet-srt`) and are tracked by
+  capability IDs.
 
 ## Review and closeout rules
 

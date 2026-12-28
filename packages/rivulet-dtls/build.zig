@@ -4,10 +4,6 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const sdp = b.dependency("rivulet_sdp", .{
-        .target = target,
-        .optimize = optimize,
-    }).module("rivulet_sdp");
     const srtp = b.dependency("rivulet_srtp", .{
         .target = target,
         .optimize = optimize,
@@ -18,7 +14,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
         .imports = &.{
-            .{ .name = "rivulet_sdp", .module = sdp },
             .{ .name = "rivulet_srtp", .module = srtp },
         },
     });
@@ -50,7 +45,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{
             .{ .name = "rivulet_dtls", .module = dtls },
-            .{ .name = "rivulet_sdp", .module = sdp },
             .{ .name = "rivulet_srtp", .module = srtp },
         },
     });

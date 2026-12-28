@@ -19,11 +19,11 @@ This package contains original Rivulet source code extracted from:
 
 The implementation was authored for Rivulet and does not copy third-party
 source code. Runtime code uses the Zig standard library and the approved
-`rivulet-sdp` and `rivulet-srtp` packages. The development manifest links
-those packages through canonical workspace paths `../rivulet-sdp` and
-`../rivulet-srtp`; the release audit rejects those paths until pinned URL plus
-fixed hash entries are approved. ADR 0011 folded the former
-`rivulet-dtls-srtp` keying package into the `dtls_srtp` submodule. Extraction
-preserves DTLS wire, keying and handshake behavior, removes the
-`rivulet-core` error-set dependency, and keeps all protocol tests under the
-package test target.
+`rivulet-srtp` package. The development manifest links that package through
+the canonical workspace path `../rivulet-srtp`; the release audit rejects the
+path until a pinned URL plus fixed hash entry is approved. ADR 0011 folded the
+former `rivulet-dtls-srtp` keying package into the `dtls_srtp` submodule.
+ADR 0012 moved the `Fingerprint` type into this package so DTLS no longer
+depends on SDP. Extraction preserves DTLS framing, keying and handshake
+behavior, removes the `rivulet-core` error-set dependency, and keeps all
+protocol tests under the package test target.

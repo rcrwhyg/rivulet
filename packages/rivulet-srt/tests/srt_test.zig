@@ -1,9 +1,9 @@
 const std = @import("std");
 const srt = @import("rivulet_srt");
 
-test "rivulet_srt wire and flow codecs share the package boundary" {
+test "rivulet_srt framing and flow codecs share the package boundary" {
     const allocator = std.testing.allocator;
-    const wire = try srt.wire.encodeData(allocator, .{
+    const wire = try srt.framing.encodeData(allocator, .{
         .sequence = 7,
         .position = .single,
         .ordered = true,
@@ -15,7 +15,7 @@ test "rivulet_srt wire and flow codecs share the package boundary" {
         .payload = "srt",
     });
     defer allocator.free(wire);
-    const parsed = try srt.wire.parseExact(wire);
+    const parsed = try srt.framing.parseExact(wire);
     try std.testing.expectEqual(@as(u32, 7), parsed.data.sequence);
     try std.testing.expectEqualStrings("srt", parsed.data.payload);
 

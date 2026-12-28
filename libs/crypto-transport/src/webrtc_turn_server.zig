@@ -1,5 +1,6 @@
 const std = @import("std");
-const turn_server = @import("rivulet_turn_server");
+const turn = @import("rivulet_turn");
+const turn_server = turn.server;
 
 pub const TurnServerError = turn_server.TurnServerError;
 pub const max_credentials = turn_server.max_credentials;
@@ -32,7 +33,7 @@ pub const ClientOutcome = turn_server.ClientOutcome;
 pub const PeerOutcome = turn_server.PeerOutcome;
 pub const TurnServer = turn_server.TurnServer;
 
-test "crypto transport re-exports canonical rivulet_turn_server API" {
+test "crypto transport re-exports canonical rivulet_turn.server API" {
     try std.testing.expect(turn_server.TurnServer == TurnServer);
     try std.testing.expect(turn_server.Config == Config);
     try std.testing.expect(@TypeOf(TurnServer.init) != void);

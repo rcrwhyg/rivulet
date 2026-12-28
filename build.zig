@@ -54,11 +54,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).module("rivulet_rtp");
 
-    const rtcp = b.dependency("rivulet_rtcp", .{
-        .target = target,
-        .optimize = optimize,
-    }).module("rivulet_rtcp");
-
     const sdp = b.dependency("rivulet_sdp", .{
         .target = target,
         .optimize = optimize,
@@ -79,11 +74,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).module("rivulet_turn");
 
-    const turn_server = b.dependency("rivulet_turn_server", .{
-        .target = target,
-        .optimize = optimize,
-    }).module("rivulet_turn_server");
-
     const srtp = b.dependency("rivulet_srtp", .{
         .target = target,
         .optimize = optimize,
@@ -93,11 +83,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).module("rivulet_dtls");
-
-    const rtp_analysis = b.dependency("rivulet_rtp_analysis", .{
-        .target = target,
-        .optimize = optimize,
-    }).module("rivulet_rtp_analysis");
 
     const rtp_h264 = b.dependency("rivulet_rtp_h264", .{
         .target = target,
@@ -133,7 +118,6 @@ pub fn build(b: *std.Build) void {
             .{ .name = "rivulet-media", .module = media },
             .{ .name = "rivulet-net", .module = net },
             .{ .name = "rivulet_rtp", .module = rtp },
-            .{ .name = "rivulet_rtcp", .module = rtcp },
             .{ .name = "rivulet_sdp", .module = sdp },
             .{ .name = "rivulet_rtmp", .module = rtmp },
             .{ .name = "rivulet_rtsp", .module = rtsp },
@@ -153,12 +137,9 @@ pub fn build(b: *std.Build) void {
             .{ .name = "rivulet_stun", .module = stun },
             .{ .name = "rivulet_ice", .module = ice },
             .{ .name = "rivulet_turn", .module = turn },
-            .{ .name = "rivulet_turn_server", .module = turn_server },
             .{ .name = "rivulet_rtp", .module = rtp },
-            .{ .name = "rivulet_rtcp", .module = rtcp },
             .{ .name = "rivulet_srtp", .module = srtp },
             .{ .name = "rivulet_dtls", .module = dtls },
-            .{ .name = "rivulet_rtp_analysis", .module = rtp_analysis },
             .{ .name = "rivulet_rtp_h264", .module = rtp_h264 },
             .{ .name = "rivulet_srt", .module = srt },
         },
@@ -266,15 +247,12 @@ pub fn build(b: *std.Build) void {
         media,
         formats,
         rtp,
-        rtcp,
         sdp,
         stun,
         ice,
         turn,
-        turn_server,
         srtp,
         dtls,
-        rtp_analysis,
         rtp_h264,
         rtmp,
         rtsp,

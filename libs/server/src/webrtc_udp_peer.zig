@@ -861,7 +861,9 @@ test "WebRTC UDP peer adapter routes STUN, DTLS retransmissions and SRTP media" 
         .srtp_profiles = &profiles,
         .local_certificate_der = certificate,
         .local_private_key = private_key,
-        .expected_peer_fingerprint = peer_fingerprint,
+        .expected_peer_fingerprint = crypto.webrtc_dtls_srtp.fromSdpFingerprint(
+            peer_fingerprint,
+        ),
         .peer_context = "client",
         .now_unix_seconds = test_now_unix_seconds,
         .renegotiation = .{
@@ -894,7 +896,9 @@ test "WebRTC UDP peer adapter routes STUN, DTLS retransmissions and SRTP media" 
         .srtp_profiles = &profiles,
         .local_certificate_der = certificate,
         .local_private_key = private_key,
-        .expected_peer_fingerprint = peer_fingerprint,
+        .expected_peer_fingerprint = crypto.webrtc_dtls_srtp.fromSdpFingerprint(
+            peer_fingerprint,
+        ),
         .now_unix_seconds = test_now_unix_seconds,
         .renegotiation = .{
             .local_random = testSequence(0x90, crypto.webrtc_dtls_handshake.random_length),

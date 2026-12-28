@@ -4,9 +4,6 @@
     .fingerprint = 0x4a9c677200000001,
     .minimum_zig_version = "0.17.1",
     .dependencies = .{
-        .rivulet_sdp = .{
-            .path = "../rivulet-sdp",
-        },
         .rivulet_srtp = .{
             .path = "../rivulet-srtp",
         },

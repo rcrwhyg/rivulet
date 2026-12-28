@@ -5,12 +5,11 @@ const net = @import("rivulet-net");
 const protocols = @import("rivulet-protocols");
 const h264_pkg = @import("rivulet_rtp_h264");
 const rtp_pkg = @import("rivulet_rtp");
-const rtcp_pkg = @import("rivulet_rtcp");
-const feedback = rtcp_pkg.feedback;
+const feedback = rtp_pkg.rtcp.feedback;
 const rtx_mod = rtp_pkg.rtx;
 const extension_map = rtp_pkg.extension_map;
 const rtp_extensions = rtp_pkg.header_extensions;
-const twcc_mod = rtcp_pkg.twcc;
+const twcc_mod = rtp_pkg.rtcp.twcc;
 const rtp = protocols.rtsp.rtp;
 const rtcp = protocols.rtsp.rtcp;
 

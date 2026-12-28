@@ -1338,7 +1338,9 @@ test "WebRTC registry session completes DTLS handshake and routes SRTP media" {
         .srtp_profiles = &profiles,
         .local_certificate_der = certificate,
         .local_private_key = private_key,
-        .expected_peer_fingerprint = peer_fingerprint,
+        .expected_peer_fingerprint = crypto.webrtc_dtls_srtp.fromSdpFingerprint(
+            peer_fingerprint,
+        ),
         .peer_context = "client",
         .now_unix_seconds = dtls_test_now_unix_seconds,
     };
@@ -1367,7 +1369,9 @@ test "WebRTC registry session completes DTLS handshake and routes SRTP media" {
         .srtp_profiles = &profiles,
         .local_certificate_der = certificate,
         .local_private_key = private_key,
-        .expected_peer_fingerprint = peer_fingerprint,
+        .expected_peer_fingerprint = crypto.webrtc_dtls_srtp.fromSdpFingerprint(
+            peer_fingerprint,
+        ),
         .now_unix_seconds = dtls_test_now_unix_seconds,
     };
     const server_data_channel_config = crypto.webrtc_datachannel.Config{

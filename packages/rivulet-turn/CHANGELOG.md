@@ -8,6 +8,8 @@ All notable changes to `rivulet-turn` are documented in this file.
 
 - Initial standalone package extraction of the TURN protocol helpers and
   sans-I/O client control core.
+- Folded the former `rivulet-turn-server` package into `rivulet-turn.server`
+  under ADR 0012 so TURN client and server allocation policy share one package.
 - Approved `rivulet-stun` dependency isolation and bounded allocation,
   permission, channel and transaction ownership.
 - Attribute, ChannelData, ICMP, address-error and long-term credential codecs.
@@ -15,5 +17,5 @@ All notable changes to `rivulet-turn` are documented in this file.
   integration test target.
 - Added bounded TCP/TLS-over-TCP framing header parsing that distinguishes
   STUN messages from four-byte-aligned ChannelData frames.
-- Split the package internals into `errors`, `wire` and `client` submodules
-  while preserving top-level re-exports for compatibility.
+- Split the package internals into `errors`, `attributes`, `framing`, `client`
+  and `server` submodules while preserving top-level client re-exports.

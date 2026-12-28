@@ -1,5 +1,6 @@
 const std = @import("std");
-const sdp = @import("rivulet_sdp");
+const fingerprint_mod = @import("fingerprint.zig");
+const Fingerprint = fingerprint_mod.Fingerprint;
 const srtp = @import("rivulet_srtp");
 
 /// Converts DTLS-SRTP exported keying material into bounded SRTP/SRTCP
@@ -62,7 +63,7 @@ pub const SessionKeys = struct {
     srtp_receive: srtp.Config,
     srtcp_send: srtp.Config,
     srtcp_receive: srtp.Config,
-    remote_fingerprint: sdp.Fingerprint,
+    remote_fingerprint: Fingerprint,
 
     pub fn deinit(self: *SessionKeys) void {
         self.srtp_send.key.secureZero();
@@ -166,7 +167,7 @@ pub fn deriveSessionKeys(
     profile: ProtectionProfile,
     dtls_role: DtlsRole,
     exported: []const u8,
-    remote_fingerprint: sdp.Fingerprint,
+    remote_fingerprint: Fingerprint,
 ) DtlsSrtpError!SessionKeys {
     if (exported.len != profile.exportedLength()) return error.InvalidExportedKeyingMaterial;
     const empty_config = profile.toSrtpConfig();
@@ -242,8 +243,8 @@ pub fn createExportedKeyingMaterial(
 }
 
 pub fn verifyRemoteFingerprint(
-    signaling_fingerprint: sdp.Fingerprint,
-    verified_dtls_fingerprint: sdp.Fingerprint,
+    signaling_fingerprint: Fingerprint,
+    verified_dtls_fingerprint: Fingerprint,
 ) DtlsSrtpError!void {
     if (!signaling_fingerprint.eql(verified_dtls_fingerprint)) return error.FingerprintMismatch;
 }

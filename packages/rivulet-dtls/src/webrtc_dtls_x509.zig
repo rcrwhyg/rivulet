@@ -1,6 +1,7 @@
 const std = @import("std");
 const dtls = @import("webrtc_dtls.zig");
-const sdp = @import("rivulet_sdp");
+const fingerprint_mod = @import("fingerprint.zig");
+const Fingerprint = fingerprint_mod.Fingerprint;
 
 /// Bounded, allocation-free DER parsing and self-signed certificate validation
 /// for the WebRTC DTLS 1.2 P-256 ECDSA/SHA-256 certificate profile.
@@ -28,7 +29,7 @@ pub const DtlsX509Error = error{
 pub const max_certificate_length = dtls.max_handshake_message;
 pub const max_extensions = 32;
 pub const public_key_length = 65;
-pub const fingerprint_length = sdp.sha256_fingerprint_length;
+pub const fingerprint_length = fingerprint_mod.length;
 
 const uncompressed_point_prefix: u8 = 0x04;
 const oid_ec_public_key = [_]u8{ 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01 };
@@ -58,7 +59,7 @@ pub const ParsedCertificate = struct {
     validity: Validity,
     public_key: [public_key_length]u8,
     signature_der: []const u8,
-    fingerprint: sdp.Fingerprint,
+    fingerprint: Fingerprint,
 
     pub fn verifySelfSigned(self: *const ParsedCertificate) DtlsX509Error!void {
         if (!std.mem.eql(u8, self.issuer_der, self.subject_der)) {
@@ -76,7 +77,7 @@ pub const ParsedCertificate = struct {
 
     pub fn verifyFingerprint(
         self: *const ParsedCertificate,
-        expected: sdp.Fingerprint,
+        expected: Fingerprint,
     ) DtlsX509Error!void {
         if (!std.crypto.timing_safe.eql(
             [fingerprint_length]u8,
@@ -101,12 +102,12 @@ pub const ParsedCertificate = struct {
 };
 
 pub const ValidationOptions = struct {
-    expected_fingerprint: ?sdp.Fingerprint = null,
+    expected_fingerprint: ?Fingerprint = null,
     now_unix_seconds: ?i64 = null,
 };
 
-pub fn certificateFingerprint(der: []const u8) sdp.Fingerprint {
-    var fingerprint: sdp.Fingerprint = .{ .bytes = undefined };
+pub fn certificateFingerprint(der: []const u8) Fingerprint {
+    var fingerprint: Fingerprint = .{ .bytes = undefined };
     std.crypto.hash.sha2.Sha256.hash(der, &fingerprint.bytes, .{});
     return fingerprint;
 }

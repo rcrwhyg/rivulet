@@ -1,9 +1,11 @@
 # rivulet_turn
 
 `rivulet-turn` is a standalone pure-Zig, sans-I/O TURN protocol package. It
-depends only on the Zig standard library and the approved `rivulet-stun` wire
-package. Wire codecs live in `rivulet_turn.wire` and client control state
-lives in `rivulet_turn.client`; top-level re-exports preserve existing callers.
+depends only on the Zig standard library and the approved `rivulet-stun`
+package. Protocol attributes live in `rivulet_turn.attributes`, stream framing
+in `rivulet_turn.framing`, client control in `rivulet_turn.client`, and server
+allocation policy in `rivulet_turn.server`; top-level re-exports preserve the
+existing client API.
 
 ## Scope
 
@@ -16,12 +18,15 @@ lives in `rivulet_turn.client`; top-level re-exports preserve existing callers.
 - long-term credential key derivation using `std.crypto`;
 - sans-I/O `TurnClient` allocation, refresh, permission, ChannelBind, relayed
   data and error-response state transitions with explicit expiry tracking.
+- sans-I/O `TurnServer` UDP/TCP allocation policy with credential challenges,
+  permissions, channels, reservations, relayed data/ICMP, expiry and
+  DONT-FRAGMENT policy.
 
-The package owns no sockets, timers, retransmission adapters, CLI or server
-allocation policy. Server-side policy lives in `rivulet-turn-server`. Parsed
-incoming payload slices borrow the caller's datagram; `TurnClient` owns its
-bounded allocation, permission, channel and transaction storage and must be
-released with `deinit`.
+The package owns no sockets, timers, retransmission adapters, CLI or event
+loop. Server-side allocation policy is exposed as `rivulet_turn.server`; client
+control is exposed as `rivulet_turn.client`. Parsed incoming payload slices
+borrow the caller's datagram; `TurnClient` and `TurnServer` own bounded state
+and must be released with `deinit`.
 
 ## Dependency status
 

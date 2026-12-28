@@ -5,7 +5,7 @@ depends only on the Zig standard library.
 
 ## Scope
 
-- bounded SRT data and control packet wire codecs with sequence wrapping;
+- bounded SRT data and control packet framing codecs with sequence wrapping;
 - caller/listener/rendezvous handshakes, cookies, stream-id and KMREQ/KMRSP
   extensions;
 - HSREQ/HSRSP advertises the SRT 1.5 library version (`0x00010500`), not the
@@ -27,8 +27,8 @@ The package owns no sockets, timers, event loop, media pipeline, registry or
 product configuration. Rivulet's `rivulet/{tenant}/{namespace}/{stream_id}`
 query-string mapping stays in the `libs/crypto-transport` compatibility layer
 because it binds protocol identifiers to `rivulet-media` stream keys. The
-media-session adapter likewise remains in Rivulet until a pure sans-I/O
-session contract is separated for `rivulet-srt-session`.
+media-session adapter likewise remains in Rivulet as product-layer composition;
+it is not a separate public package.
 
 AES-192 is rejected because Zig 0.17.1 does not expose an AES-192 primitive.
 AES-GCM KM messages are rejected until authenticated retransmission handling is
@@ -40,7 +40,7 @@ mode.
 ```zig
 const srt = @import("rivulet_srt");
 
-const wire = try srt.wire.encodeData(allocator, .{
+const packet = try srt.framing.encodeData(allocator, .{
     .sequence = 1,
     .position = .single,
     .ordered = true,
@@ -51,7 +51,7 @@ const wire = try srt.wire.encodeData(allocator, .{
     .destination_socket_id = 1,
     .payload = "media",
 });
-defer allocator.free(wire);
+defer allocator.free(packet);
 ```
 
 ## Version and licensing

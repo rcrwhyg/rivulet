@@ -4,8 +4,8 @@
 
 const std = @import("std");
 
-pub const feedback = @import("feedback.zig");
-pub const twcc = @import("twcc.zig");
+pub const feedback = @import("rtcp_feedback.zig");
+pub const twcc = @import("rtcp_twcc.zig");
 
 comptime {
     _ = feedback;

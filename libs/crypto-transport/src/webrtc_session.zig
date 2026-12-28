@@ -9,16 +9,14 @@ const ice_mod = @import("webrtc_ice_lite.zig");
 const dtls_mod = @import("webrtc_dtls_srtp.zig");
 const srtp_mod = @import("webrtc_srtp.zig");
 const rtp_mod = @import("webrtc_rtp.zig");
-const rtp_analysis = @import("rivulet_rtp_analysis");
 const rtp_pkg = @import("rivulet_rtp");
-const rtcp_pkg = @import("rivulet_rtcp");
-const feedback_mod = rtcp_pkg.feedback;
-const schedule_mod = rtp_analysis.rtcp_schedule;
-const keyframe_mod = rtp_analysis.keyframe;
-const twcc_mod = rtcp_pkg.twcc;
+const feedback_mod = rtp_pkg.rtcp.feedback;
+const schedule_mod = rtp_pkg.rtcp_schedule;
+const keyframe_mod = rtp_pkg.keyframe;
+const twcc_mod = rtp_pkg.rtcp.twcc;
 const rtx_mod = rtp_pkg.rtx;
-const rtx_suppress = rtp_analysis.rtx_suppress;
-const bandwidth_mod = rtp_analysis.bandwidth;
+const rtx_suppress = rtp_pkg.rtx_suppression;
+const bandwidth_mod = rtp_pkg.bandwidth;
 const rtp_extensions = rtp_pkg.header_extensions;
 const extension_map = rtp_pkg.extension_map;
 const protocols = @import("rivulet-protocols");
@@ -330,7 +328,10 @@ pub const WebRtcMediaSession = struct {
         keys: *dtls_mod.SessionKeys,
     ) SessionError!void {
         if (self.state != .answered and self.state != .ready) return error.UnexpectedState;
-        if (!keys.remote_fingerprint.eql(self.remote_fingerprint)) {
+        if (!dtls_mod.matchesSdpFingerprint(
+            keys.remote_fingerprint,
+            self.remote_fingerprint,
+        )) {
             return error.FingerprintMismatch;
         }
 

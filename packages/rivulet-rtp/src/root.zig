@@ -6,11 +6,21 @@ const std = @import("std");
 pub const header_extensions = @import("header_extensions.zig");
 pub const extension_map = @import("extension_map.zig");
 pub const rtx = @import("rtx.zig");
+pub const rtcp = @import("rtcp.zig");
+pub const bandwidth = @import("rtcp_bandwidth.zig");
+pub const rtcp_schedule = @import("rtcp_schedule.zig");
+pub const keyframe = @import("keyframe.zig");
+pub const rtx_suppression = @import("rtx_suppression.zig");
 
 comptime {
     _ = header_extensions;
     _ = extension_map;
     _ = rtx;
+    _ = rtcp;
+    _ = bandwidth;
+    _ = rtcp_schedule;
+    _ = keyframe;
+    _ = rtx_suppression;
 }
 
 pub const RtpError = error{

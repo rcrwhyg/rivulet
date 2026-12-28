@@ -6,9 +6,10 @@ All notable changes to `rivulet-srt` are documented in this file.
 
 ### Added
 
-- Initial standalone extraction of the SRT wire codec, handshake state
+- Initial standalone extraction of the SRT framing codec, handshake state
   machines, flow control, TSBPD queue, congestion controller, RTT estimator
   and adaptive ACK-frequency controller.
+- Renamed the public framing submodule from `wire` to `framing` under ADR 0012.
 - Removal of `rivulet-core` and `rivulet-media` dependencies from the protocol
   core; the Rivulet stream-id mapping remains in the compatibility layer.
 - Existing SRT protocol tests preserved with a package boundary smoke test.

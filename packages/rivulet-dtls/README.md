@@ -2,7 +2,7 @@
 
 `rivulet-dtls` is a standalone pure-Zig, sans-I/O DTLS 1.2 protocol package
 for the WebRTC P-256 ECDSA/SHA-256 + AEAD profile. It depends only on the Zig
-standard library and the approved `rivulet-sdp` and `rivulet-srtp` packages.
+standard library and the approved `rivulet-srtp` package.
 
 ## Scope
 
@@ -13,11 +13,12 @@ standard library and the approved `rivulet-sdp` and `rivulet-srtp` packages.
 - P-256 ECDHE key agreement, ECDSA authentication and certificate helpers;
 - SHA-256/SHA-384 transcript hashing, TLS 1.2 PRF and AEAD key schedules;
 - AES-128-GCM, AES-256-GCM and ChaCha20-Poly1305 record protection;
-- bounded self-signed P-256 X.509 certificate validation and SDP SHA-256
-  fingerprint binding;
+- bounded self-signed P-256 X.509 certificate validation and package-owned
+  `Fingerprint` binding; SDP fingerprint mapping belongs in the WebRTC adapter;
 - RFC 5705 keying-material export and RFC 5764 DTLS-SRTP session-key binding;
-- AES-128/256-GCM DTLS-SRTP profile selection, SDP fingerprint verification
-  and RFC 7714 directional key derivation through `dtls.dtls_srtp`;
+- AES-128/256-GCM DTLS-SRTP profile selection, package-owned fingerprint
+  verification and RFC 7714 directional key derivation through
+  `dtls.dtls_srtp`;
 - client/server handshake state machine with cookies, mutual authentication,
   epoch/sequence management, renegotiation and retry scheduling.
 
@@ -29,11 +30,11 @@ policy. Parsed handshake fields borrow the caller's handshake body;
 ## Dependency status
 
 `rivulet-dtls` is at development version `0.0.0-dev`. Its development manifest
-uses canonical workspace sibling paths `../rivulet-sdp` and `../rivulet-srtp`,
-accepted only by the development dependency audit. The release audit rejects
-all `.path` dependencies; before any formal release, both dependencies must
-be pinned through approved immutable URL plus fixed Zig package hash entries.
-No tag or release is currently created.
+uses the canonical workspace sibling path `../rivulet-srtp`, accepted only by
+the development dependency audit. The release audit rejects all `.path`
+dependencies; before any formal release, `rivulet-srtp` must be pinned through
+an approved immutable URL plus fixed Zig package hash entry. No tag or release
+is currently created.
 
 ## API
 

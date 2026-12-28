@@ -1,6 +1,52 @@
 const std = @import("std");
 const stun = @import("rivulet_stun");
-const turn = @import("rivulet_turn");
+const errors = @import("errors.zig");
+const attributes = @import("attributes.zig");
+const framing = @import("framing.zig");
+const client_mod = @import("client.zig");
+const turn = struct {
+    pub const AllocationAddressError = client_mod.AllocationAddressError;
+    pub const ChannelBinding = client_mod.ChannelBinding;
+    pub const Permission = client_mod.Permission;
+    pub const TurnError = errors.TurnError;
+    pub const attribute_additional_address_family = attributes.attribute_additional_address_family;
+    pub const attribute_address_error_code = attributes.attribute_address_error_code;
+    pub const attribute_channel_number = attributes.attribute_channel_number;
+    pub const attribute_data = attributes.attribute_data;
+    pub const attribute_dont_fragment = attributes.attribute_dont_fragment;
+    pub const attribute_even_port = attributes.attribute_even_port;
+    pub const attribute_icmp = attributes.attribute_icmp;
+    pub const attribute_lifetime = attributes.attribute_lifetime;
+    pub const attribute_requested_address_family = attributes.attribute_requested_address_family;
+    pub const attribute_requested_transport = attributes.attribute_requested_transport;
+    pub const attribute_reservation_token = attributes.attribute_reservation_token;
+    pub const attribute_xor_peer_address = attributes.attribute_xor_peer_address;
+    pub const attribute_xor_relayed_address = attributes.attribute_xor_relayed_address;
+    pub const channel_lifetime_seconds = attributes.channel_lifetime_seconds;
+    pub const default_lifetime_seconds = attributes.default_lifetime_seconds;
+    pub const deriveLongTermCredentialKey = attributes.deriveLongTermCredentialKey;
+    pub const encodeAddressErrorCode = attributes.encodeAddressErrorCode;
+    pub const encodeChannelData = framing.encodeChannelData;
+    pub const encodeIcmp = attributes.encodeIcmp;
+    pub const encodeLifetime = attributes.encodeLifetime;
+    pub const max_channels_limit = attributes.max_channels_limit;
+    pub const max_nonce_length = attributes.max_nonce_length;
+    pub const max_password_length = attributes.max_password_length;
+    pub const max_permissions_limit = attributes.max_permissions_limit;
+    pub const max_realm_length = attributes.max_realm_length;
+    pub const max_software_length = attributes.max_software_length;
+    pub const max_username_length = attributes.max_username_length;
+    pub const maximum_lifetime_seconds = attributes.maximum_lifetime_seconds;
+    pub const parseAddressFamily = attributes.parseAddressFamily;
+    pub const parseChannelDataExact = framing.parseChannelDataExact;
+    pub const parseChannelNumber = attributes.parseChannelNumber;
+    pub const parseEvenPort = attributes.parseEvenPort;
+    pub const parseLifetime = attributes.parseLifetime;
+    pub const parseRequestedTransport = attributes.parseRequestedTransport;
+    pub const parseReservationToken = attributes.parseReservationToken;
+    pub const parseXorPeerAddress = attributes.parseXorPeerAddress;
+    pub const permission_lifetime_seconds = attributes.permission_lifetime_seconds;
+};
 
 /// Sans-I/O TURN UDP server policy core covering the RFC 8656 subset used by
 /// Rivulet: long-term credential challenges, allocation/refresh, IPv4/IPv6

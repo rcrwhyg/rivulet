@@ -1,11 +1,11 @@
 const std = @import("std");
 const dtls = @import("rivulet_dtls");
 const dtls_srtp = dtls.dtls_srtp;
-const sdp = @import("rivulet_sdp");
+const Fingerprint = dtls.Fingerprint;
 const srtp = @import("rivulet_srtp");
 
-fn testFingerprint(seed: u8) sdp.Fingerprint {
-    var fingerprint: sdp.Fingerprint = .{ .bytes = undefined };
+fn testFingerprint(seed: u8) Fingerprint {
+    var fingerprint: Fingerprint = .{ .bytes = undefined };
     for (&fingerprint.bytes, 0..) |*byte, index| {
         byte.* = seed +% @as(u8, @intCast(index));
     }

@@ -2607,7 +2607,7 @@ fn expectInvalidTurnServerConfig(fields: []const u8) !void {
 test "TURN server config validates relay pool, credentials and secrets" {
     var enabled = try parse(std.testing.allocator,
         \\{
-        \\  "server":{"id":"rivulet-turn-server"},
+        \\  "server":{"id":"turn-relay"},
         \\  "control":{"enabled":false},
         \\  "turn_server":{
         \\    "enabled":true,
