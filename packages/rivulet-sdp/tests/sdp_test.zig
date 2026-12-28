@@ -140,7 +140,7 @@ test "rivulet_sdp formats and compares SHA-256 fingerprints" {
 }
 
 test "rivulet_sdp parses constrained WHIP offer" {
-    var remote = try sdp.parseOffer(offer_sdp, std.testing.allocator);
+    var remote = try sdp.webrtc.parseOffer(offer_sdp, std.testing.allocator);
     defer remote.deinit(std.testing.allocator);
     try std.testing.expectEqualStrings("remote-ufrag", remote.ice_ufrag);
     try std.testing.expectEqualStrings(
@@ -169,12 +169,12 @@ test "rivulet_sdp parses constrained WHIP offer" {
 
 test "rivulet_sdp selects configured codec from browser payload list" {
     const allocator = std.testing.allocator;
-    var default_selected = try sdp.parseOffer(browser_offer, allocator);
+    var default_selected = try sdp.webrtc.parseOffer(browser_offer, allocator);
     defer default_selected.deinit(allocator);
     try std.testing.expectEqual(@as(u8, 96), default_selected.tracks[0].payload_type);
     try std.testing.expectEqualStrings("VP8", default_selected.tracks[0].codec);
 
-    var selected = try sdp.parseOfferWithPreference(
+    var selected = try sdp.webrtc.parseOfferWithPreference(
         browser_offer,
         allocator,
         .{ .payload_type = 98, .codec = "h264" },
@@ -184,7 +184,7 @@ test "rivulet_sdp selects configured codec from browser payload list" {
     try std.testing.expectEqual(@as(u8, 98), selected.tracks[0].payload_type);
     try std.testing.expectEqualStrings("H264", selected.tracks[0].codec);
 
-    const answer = try sdp.buildAnswer(allocator, &selected, .{
+    const answer = try sdp.webrtc.buildAnswer(allocator, &selected, .{
         .local_ice_ufrag = "local-ufrag",
         .local_ice_password = "local-ice-password",
         .local_fingerprint = sampleFingerprint(),
@@ -210,7 +210,7 @@ test "rivulet_sdp selects configured codec from browser payload list" {
     try std.testing.expect(std.mem.indexOf(u8, answer, "VP8") == null);
     try std.testing.expectError(
         error.UnsupportedCodec,
-        sdp.parseOfferWithPreference(
+        sdp.webrtc.parseOfferWithPreference(
             browser_offer,
             allocator,
             .{ .payload_type = 99, .codec = "h264" },
@@ -245,7 +245,7 @@ test "rivulet_sdp accepts browser-style media-level ICE and DTLS attributes" {
         "a=rtcp-mux\r\n" ++
         "a=rtpmap:111 opus/48000/2\r\n";
 
-    var remote = try sdp.parseOffer(media_offer, allocator);
+    var remote = try sdp.webrtc.parseOffer(media_offer, allocator);
     defer remote.deinit(allocator);
     try std.testing.expectEqualStrings("media-ufrag", remote.ice_ufrag);
     try std.testing.expectEqualStrings("media-ice-password", remote.ice_password);
@@ -261,7 +261,7 @@ test "rivulet_sdp accepts browser-style media-level ICE and DTLS attributes" {
         "a=ice-ufrag:remote-ufrag\r\na=mid:video-0\r\n",
     );
     defer allocator.free(same_session_value);
-    var merged = try sdp.parseOffer(same_session_value, allocator);
+    var merged = try sdp.webrtc.parseOffer(same_session_value, allocator);
     defer merged.deinit(allocator);
     try std.testing.expectEqualStrings("remote-ufrag", merged.ice_ufrag);
 
@@ -282,13 +282,13 @@ test "rivulet_sdp accepts browser-style media-level ICE and DTLS attributes" {
         "a=rtpmap:96 H264/90000\r\n";
     try std.testing.expectError(
         error.ProtocolViolation,
-        sdp.parseOffer(conflict_offer, allocator),
+        sdp.webrtc.parseOffer(conflict_offer, allocator),
     );
 }
 
 test "rivulet_sdp builds WHIP and WHEP answers with candidates" {
     const allocator = std.testing.allocator;
-    var remote = try sdp.parseOffer(offer_sdp, allocator);
+    var remote = try sdp.webrtc.parseOffer(offer_sdp, allocator);
     defer remote.deinit(allocator);
     const candidates = [_]sdp.Candidate{.{
         .foundation = "rivulet",
@@ -299,7 +299,7 @@ test "rivulet_sdp builds WHIP and WHEP answers with candidates" {
         },
         .type = .host,
     }};
-    const answer = try sdp.buildAnswer(allocator, &remote, .{
+    const answer = try sdp.webrtc.buildAnswer(allocator, &remote, .{
         .local_ice_ufrag = "local-ufrag",
         .local_ice_password = "local-ice-password",
         .local_fingerprint = sampleFingerprint(),
@@ -332,7 +332,7 @@ test "rivulet_sdp builds WHIP and WHEP answers with candidates" {
     ) != null);
     try std.testing.expect(std.mem.indexOf(u8, answer, "a=end-of-candidates\r\n") != null);
 
-    const play_answer = try sdp.buildAnswer(allocator, &remote, .{
+    const play_answer = try sdp.webrtc.buildAnswer(allocator, &remote, .{
         .local_ice_ufrag = "local-ufrag",
         .local_ice_password = "local-ice-password",
         .local_fingerprint = sampleFingerprint(),
@@ -375,14 +375,14 @@ test "rivulet_sdp rejects unsupported m-lines with port zero in offer order" {
 
     try std.testing.expectError(
         error.UnsupportedCodec,
-        sdp.parseOfferWithPreference(
+        sdp.webrtc.parseOfferWithPreference(
             partial_offer,
             allocator,
             .{ .codec = "h264", .kind = .video },
         ),
     );
 
-    var remote = try sdp.parseOfferWithOptions(partial_offer, allocator, .{
+    var remote = try sdp.webrtc.parseOfferWithOptions(partial_offer, allocator, .{
         .codec_preference = .{ .codec = "h264", .kind = .video },
         .allow_partial_media = true,
         .maximum_media_tracks = 1,
@@ -394,7 +394,7 @@ test "rivulet_sdp rejects unsupported m-lines with port zero in offer order" {
     try std.testing.expectEqual(@as(usize, 3), remote.sections.len);
     try std.testing.expect(remote.trickle_ice);
 
-    const answer = try sdp.buildAnswer(allocator, &remote, .{
+    const answer = try sdp.webrtc.buildAnswer(allocator, &remote, .{
         .local_ice_ufrag = "local-ufrag",
         .local_ice_password = "local-ice-password",
         .local_fingerprint = sampleFingerprint(),
@@ -456,7 +456,7 @@ test "rivulet_sdp validates trickle ICE fragments and rejects restart" {
         "a=candidate:123 1 tcp 2122260223 host.local 9 typ host " ++
         "tcptype active generation 0\r\n" ++
         "a=end-of-candidates\r\n";
-    try sdp.validateTrickleIceFragment(
+    try sdp.webrtc.validateTrickleIceFragment(
         fragment,
         "remote-ufrag",
         "remote-ice-password",
@@ -472,7 +472,7 @@ test "rivulet_sdp validates trickle ICE fragments and rejects restart" {
     defer allocator.free(restart);
     try std.testing.expectError(
         error.IceRestartUnsupported,
-        sdp.validateTrickleIceFragment(
+        sdp.webrtc.validateTrickleIceFragment(
             restart,
             "remote-ufrag",
             "remote-ice-password",
@@ -481,7 +481,7 @@ test "rivulet_sdp validates trickle ICE fragments and rejects restart" {
 
     try std.testing.expectError(
         error.InvalidTrickleFragment,
-        sdp.validateTrickleIceFragment(
+        sdp.webrtc.validateTrickleIceFragment(
             "a=group:BUNDLE video-0\r\n" ++
                 "m=video 9 UDP/TLS/RTP/SAVPF 96\r\n" ++
                 "a=mid:video-0\r\n" ++
@@ -492,7 +492,7 @@ test "rivulet_sdp validates trickle ICE fragments and rejects restart" {
     );
     try std.testing.expectError(
         error.InvalidTrickleFragment,
-        sdp.validateTrickleIceFragment(
+        sdp.webrtc.validateTrickleIceFragment(
             "a=group:BUNDLE other\r\n" ++
                 "m=video 9 UDP/TLS/RTP/SAVPF 96\r\n" ++
                 "a=mid:video-0\r\n" ++
@@ -503,7 +503,7 @@ test "rivulet_sdp validates trickle ICE fragments and rejects restart" {
     );
     try std.testing.expectError(
         error.InvalidTrickleFragment,
-        sdp.validateTrickleIceFragment("", "remote-ufrag", "remote-ice-password"),
+        sdp.webrtc.validateTrickleIceFragment("", "remote-ufrag", "remote-ice-password"),
     );
 
     const oversized = try allocator.alloc(u8, sdp.max_trickle_fragment_bytes + 1);
@@ -511,7 +511,7 @@ test "rivulet_sdp validates trickle ICE fragments and rejects restart" {
     @memset(oversized, 'a');
     try std.testing.expectError(
         error.InvalidTrickleFragment,
-        sdp.validateTrickleIceFragment(
+        sdp.webrtc.validateTrickleIceFragment(
             oversized,
             "remote-ufrag",
             "remote-ice-password",
@@ -521,7 +521,7 @@ test "rivulet_sdp validates trickle ICE fragments and rejects restart" {
 
 test "rivulet_sdp renders IPv6 candidates as eight hextets" {
     const allocator = std.testing.allocator;
-    var remote = try sdp.parseOffer(offer_sdp, allocator);
+    var remote = try sdp.webrtc.parseOffer(offer_sdp, allocator);
     defer remote.deinit(allocator);
     const candidates = [_]sdp.Candidate{.{
         .foundation = "rivulet-relay-6",
@@ -535,7 +535,7 @@ test "rivulet_sdp renders IPv6 candidates as eight hextets" {
         },
         .type = .relayed,
     }};
-    const answer = try sdp.buildAnswer(allocator, &remote, .{
+    const answer = try sdp.webrtc.buildAnswer(allocator, &remote, .{
         .local_ice_ufrag = "local-ufrag",
         .local_ice_password = "local-ice-password",
         .local_fingerprint = sampleFingerprint(),
@@ -555,7 +555,7 @@ test "rivulet_sdp renders IPv6 candidates as eight hextets" {
 
 test "rivulet_sdp parses and answers DataChannel-only offers" {
     const allocator = std.testing.allocator;
-    var remote = try sdp.parseOffer(data_channel_offer, allocator);
+    var remote = try sdp.webrtc.parseOffer(data_channel_offer, allocator);
     defer remote.deinit(allocator);
     try std.testing.expectEqual(@as(usize, 0), remote.tracks.len);
     try std.testing.expect(remote.data_channel != null);
@@ -566,7 +566,7 @@ test "rivulet_sdp parses and answers DataChannel-only offers" {
         remote.data_channel.?.max_message_size,
     );
 
-    const answer = try sdp.buildAnswer(allocator, &remote, .{
+    const answer = try sdp.webrtc.buildAnswer(allocator, &remote, .{
         .local_ice_ufrag = "local-ufrag",
         .local_ice_password = "local-ice-password",
         .local_fingerprint = sampleFingerprint(),
@@ -594,7 +594,7 @@ test "rivulet_sdp parses and answers DataChannel-only offers" {
     ) != null);
     try std.testing.expect(std.mem.indexOf(u8, answer, "m=video") == null);
 
-    const override = try sdp.buildAnswer(allocator, &remote, .{
+    const override = try sdp.webrtc.buildAnswer(allocator, &remote, .{
         .local_ice_ufrag = "local-ufrag",
         .local_ice_password = "local-ice-password",
         .local_fingerprint = sampleFingerprint(),
@@ -612,7 +612,7 @@ test "rivulet_sdp parses and answers DataChannel-only offers" {
     ) != null);
     try std.testing.expectError(
         error.ProtocolViolation,
-        sdp.buildAnswer(allocator, &remote, .{
+        sdp.webrtc.buildAnswer(allocator, &remote, .{
             .local_ice_ufrag = "local-ufrag",
             .local_ice_password = "local-ice-password",
             .local_fingerprint = sampleFingerprint(),
@@ -631,12 +631,12 @@ test "rivulet_sdp combines media and DataChannel sections" {
         "a=mid:data-0\r\n" ++
         "a=sctp-port:5000\r\n" ++
         "a=max-message-size:262144";
-    var remote = try sdp.parseOffer(mixed_offer, allocator);
+    var remote = try sdp.webrtc.parseOffer(mixed_offer, allocator);
     defer remote.deinit(allocator);
     try std.testing.expectEqual(@as(usize, 2), remote.tracks.len);
     try std.testing.expect(remote.data_channel != null);
 
-    const answer = try sdp.buildAnswer(allocator, &remote, .{
+    const answer = try sdp.webrtc.buildAnswer(allocator, &remote, .{
         .local_ice_ufrag = "local-ufrag",
         .local_ice_password = "local-ice-password",
         .local_fingerprint = sampleFingerprint(),
@@ -678,7 +678,7 @@ test "rivulet_sdp rejects malformed DataChannel sections" {
     defer allocator.free(missing_port);
     try std.testing.expectError(
         error.ProtocolViolation,
-        sdp.parseOffer(missing_port, allocator),
+        sdp.webrtc.parseOffer(missing_port, allocator),
     );
 
     const duplicate_port = try std.mem.replaceOwned(
@@ -691,7 +691,7 @@ test "rivulet_sdp rejects malformed DataChannel sections" {
     defer allocator.free(duplicate_port);
     try std.testing.expectError(
         error.ProtocolViolation,
-        sdp.parseOffer(duplicate_port, allocator),
+        sdp.webrtc.parseOffer(duplicate_port, allocator),
     );
 
     const zero_port = try std.mem.replaceOwned(
@@ -704,7 +704,7 @@ test "rivulet_sdp rejects malformed DataChannel sections" {
     defer allocator.free(zero_port);
     try std.testing.expectError(
         error.ProtocolViolation,
-        sdp.parseOffer(zero_port, allocator),
+        sdp.webrtc.parseOffer(zero_port, allocator),
     );
 
     const wrong_protocol = try std.mem.replaceOwned(
@@ -717,7 +717,7 @@ test "rivulet_sdp rejects malformed DataChannel sections" {
     defer allocator.free(wrong_protocol);
     try std.testing.expectError(
         error.UnsupportedProtocol,
-        sdp.parseOffer(wrong_protocol, allocator),
+        sdp.webrtc.parseOffer(wrong_protocol, allocator),
     );
 
     const wrong_format = try std.mem.replaceOwned(
@@ -730,7 +730,7 @@ test "rivulet_sdp rejects malformed DataChannel sections" {
     defer allocator.free(wrong_format);
     try std.testing.expectError(
         error.UnsupportedProtocol,
-        sdp.parseOffer(wrong_format, allocator),
+        sdp.webrtc.parseOffer(wrong_format, allocator),
     );
 
     const duplicate_channel = data_channel_offer ++
@@ -740,7 +740,7 @@ test "rivulet_sdp rejects malformed DataChannel sections" {
         "a=sctp-port:5000";
     try std.testing.expectError(
         error.ProtocolViolation,
-        sdp.parseOffer(duplicate_channel, allocator),
+        sdp.webrtc.parseOffer(duplicate_channel, allocator),
     );
 
     const duplicate_mid = offer_sdp ++
@@ -750,7 +750,7 @@ test "rivulet_sdp rejects malformed DataChannel sections" {
         "a=sctp-port:5000";
     try std.testing.expectError(
         error.DuplicateMid,
-        sdp.parseOffer(duplicate_mid, allocator),
+        sdp.webrtc.parseOffer(duplicate_mid, allocator),
     );
 }
 
@@ -766,7 +766,7 @@ test "rivulet_sdp rejects bad fingerprint, duplicate mid and non-mux tracks" {
     defer allocator.free(bad_fingerprint);
     try std.testing.expectError(
         error.InvalidFingerprint,
-        sdp.parseOffer(bad_fingerprint, allocator),
+        sdp.webrtc.parseOffer(bad_fingerprint, allocator),
     );
 
     const duplicate = offer_sdp ++
@@ -778,7 +778,7 @@ test "rivulet_sdp rejects bad fingerprint, duplicate mid and non-mux tracks" {
         "a=rtpmap:97 H264/90000";
     try std.testing.expectError(
         error.DuplicateMid,
-        sdp.parseOffer(duplicate, allocator),
+        sdp.webrtc.parseOffer(duplicate, allocator),
     );
 
     const no_mux = try std.mem.replaceOwned(
@@ -791,7 +791,7 @@ test "rivulet_sdp rejects bad fingerprint, duplicate mid and non-mux tracks" {
     defer allocator.free(no_mux);
     try std.testing.expectError(
         error.ProtocolViolation,
-        sdp.parseOffer(no_mux, allocator),
+        sdp.webrtc.parseOffer(no_mux, allocator),
     );
 }
 
@@ -879,7 +879,7 @@ test "rivulet_sdp rejects malformed WebRTC attributes and fields" {
             case.replacement,
         );
         defer allocator.free(mutated);
-        if (sdp.parseOffer(mutated, allocator)) |value| {
+        if (sdp.webrtc.parseOffer(mutated, allocator)) |value| {
             var parsed = value;
             parsed.deinit(allocator);
             return error.TestUnexpectedResult;
@@ -978,7 +978,7 @@ test "rivulet_sdp rejects truncated and mutated offers without leaks" {
     const allocator = std.testing.allocator;
     var web_index: usize = 0;
     while (web_index <= offer_sdp.len) : (web_index += 1) {
-        if (sdp.parseOffer(offer_sdp[0..web_index], allocator)) |value| {
+        if (sdp.webrtc.parseOffer(offer_sdp[0..web_index], allocator)) |value| {
             var parsed = value;
             parsed.deinit(allocator);
         } else |_| {}
@@ -991,7 +991,7 @@ test "rivulet_sdp rejects truncated and mutated offers without leaks" {
         } else |_| {}
     }
 
-    var full_offer = try sdp.parseOffer(offer_sdp, allocator);
+    var full_offer = try sdp.webrtc.parseOffer(offer_sdp, allocator);
     full_offer.deinit(allocator);
     var full_rtsp = try sdp.rtsp.parse(allocator, rtsp_wire);
     full_rtsp.deinit(allocator);
@@ -1006,6 +1006,6 @@ test "rivulet_sdp rejects truncated and mutated offers without leaks" {
     defer allocator.free(lf_offer);
     try std.testing.expectError(
         error.ProtocolViolation,
-        sdp.parseOffer(lf_offer, allocator),
+        sdp.webrtc.parseOffer(lf_offer, allocator),
     );
 }

@@ -11,7 +11,7 @@ All notable changes to `rivulet-srt` are documented in this file.
   and adaptive ACK-frequency controller.
 - Renamed the public framing submodule from `wire` to `framing` under ADR 0012.
 - Removal of `rivulet-core` and `rivulet-media` dependencies from the protocol
-  core; the Rivulet stream-id mapping remains in the compatibility layer.
+  core; the Rivulet stream-id mapping remains in the product adapter layer.
 - Existing SRT protocol tests preserved with a package boundary smoke test.
 - Added `srt.crypto` KM message codecs, PBKDF2-HMAC-SHA1 KEK derivation,
   RFC 3394 AES key wrap/unwrap, AES-128/256 AES-CTR payload protection and

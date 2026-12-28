@@ -8,6 +8,8 @@ payload package. It depends only on the Zig standard library and the approved
 
 - structural H264 access-unit fragmentation into RTP payloads:
   Single NAL Unit packets and FU-A fragments;
+- structural Annex B IDR keyframe classification (`isKeyframe`) without
+  decoding NAL payloads;
 - optional full RTP packetization with marker, sequence wrapping and keyframe
   classification;
 - stateful depacketization of Single NAL Unit, STAP-A and FU-A payloads into

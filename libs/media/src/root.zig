@@ -19,8 +19,6 @@ pub const Track = @import("track.zig").Track;
 pub const TrackKind = @import("track.zig").TrackKind;
 
 comptime {
-    // Keep stress coverage linked into module tests.
-    _ = @import("stress_test.zig");
     _ = Clock;
     _ = Frame;
     _ = FrameFlags;
@@ -36,6 +34,10 @@ comptime {
     _ = Timestamp;
     _ = Track;
     _ = TrackKind;
+}
+
+test {
+    _ = @import("stress_test.zig");
 }
 
 test "media module version follows core version policy" {

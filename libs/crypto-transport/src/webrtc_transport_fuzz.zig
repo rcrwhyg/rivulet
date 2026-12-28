@@ -4,7 +4,6 @@ const feedback = rtp_pkg.rtcp.feedback;
 const twcc = rtp_pkg.rtcp.twcc;
 const rtx = rtp_pkg.rtx;
 const extensions = rtp_pkg.header_extensions;
-const protocols = @import("rivulet-protocols");
 
 fn exerciseFeedback(allocator: std.mem.Allocator, wire: []const u8) !void {
     _ = feedback.parse(wire) catch {};
@@ -80,7 +79,7 @@ fn exerciseRtx(allocator: std.mem.Allocator, wire: []const u8) !void {
 
 test "WebRTC RTX survives deterministic mutation and truncation" {
     const allocator = std.testing.allocator;
-    const original = try protocols.rtsp.rtp.encode(allocator, .{
+    const original = try rtp_pkg.encode(allocator, .{
         .payload_type = 96,
         .sequence = 123,
         .timestamp = 456,

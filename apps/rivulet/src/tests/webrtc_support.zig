@@ -8,8 +8,9 @@ const endpoints = @import("../endpoints.zig");
 const turn = @import("../services/turn.zig");
 const webrtc = @import("../services/webrtc.zig");
 
-const webrtc_stun = rivulet_crypto_transport.webrtc_stun;
-const webrtc_turn = rivulet_crypto_transport.webrtc_turn;
+const webrtc_stun = @import("rivulet_stun");
+const webrtc_turn = @import("rivulet_turn");
+const rivulet_sdp = @import("rivulet_sdp");
 const TurnRuntime = turn.TurnRuntime;
 const WebRtcRuntime = webrtc.WebRtcRuntime;
 const stunEndpointFromAddress = endpoints.stunEndpointFromAddress;
@@ -57,7 +58,7 @@ pub const TurnLoopbackServer = struct {
             .allocator = allocator,
             .io = io,
             .socket = socket,
-            .key = webrtc_turn.deriveLongTermCredentialKey(
+            .key = webrtc_turn.attributes.deriveLongTermCredentialKey(
                 "user",
                 "realm",
                 "pass",
@@ -115,7 +116,7 @@ pub const TurnLoopbackServer = struct {
         defer received.packet.release();
         const bytes = received.packet.bytes();
         if (bytes.len != 0 and (bytes[0] & 0xC0) == 0x40) {
-            const channel_data = try webrtc_turn.parseChannelDataExact(bytes);
+            const channel_data = try webrtc_turn.framing.parseChannelDataExact(bytes);
             const peer = self.peerForChannel(channel_data.channel) orelse
                 return error.ChannelNotBound;
             const payload = try self.allocator.dupe(u8, channel_data.data);
@@ -142,15 +143,15 @@ pub const TurnLoopbackServer = struct {
             .channel_bind => {
                 try message.validateMessageIntegrity(&self.key);
                 const channel_attribute = (try message.find(
-                    webrtc_turn.attribute_channel_number,
+                    webrtc_turn.attributes.attribute_channel_number,
                 )) orelse return error.MissingAttribute;
-                const channel = try webrtc_turn.parseChannelNumber(
+                const channel = try webrtc_turn.attributes.parseChannelNumber(
                     channel_attribute.value,
                 );
                 const peer_attribute = (try message.find(
-                    webrtc_turn.attribute_xor_peer_address,
+                    webrtc_turn.attributes.attribute_xor_peer_address,
                 )) orelse return error.MissingAttribute;
-                const peer = try webrtc_turn.parseXorPeerAddress(
+                const peer = try webrtc_turn.attributes.parseXorPeerAddress(
                     peer_attribute.value,
                     message.transaction_id,
                 );
@@ -167,12 +168,12 @@ pub const TurnLoopbackServer = struct {
             },
             .send => {
                 const peer_attribute =
-                    (try message.find(webrtc_turn.attribute_xor_peer_address)) orelse
+                    (try message.find(webrtc_turn.attributes.attribute_xor_peer_address)) orelse
                     return error.MissingAttribute;
                 const data_attribute =
-                    (try message.find(webrtc_turn.attribute_data)) orelse
+                    (try message.find(webrtc_turn.attributes.attribute_data)) orelse
                     return error.MissingAttribute;
-                const peer = try webrtc_turn.parseXorPeerAddress(
+                const peer = try webrtc_turn.attributes.parseXorPeerAddress(
                     peer_attribute.value,
                     message.transaction_id,
                 );
@@ -197,7 +198,7 @@ pub const TurnLoopbackServer = struct {
         const client_address = self.client_address orelse
             return error.PeerNotEstablished;
         if (self.channelForPeer(peer)) |channel| {
-            const wire = try webrtc_turn.encodeChannelData(
+            const wire = try webrtc_turn.framing.encodeChannelData(
                 self.allocator,
                 channel,
                 payload,
@@ -283,11 +284,11 @@ fn buildTurnLoopbackAllocateSuccess(
     );
     defer builder.deinit();
     try builder.addXorAddress(
-        webrtc_turn.attribute_xor_relayed_address,
+        webrtc_turn.attributes.attribute_xor_relayed_address,
         relayed,
     );
-    const lifetime_value = webrtc_turn.encodeLifetime(lifetime);
-    try builder.addAttribute(webrtc_turn.attribute_lifetime, &lifetime_value);
+    const lifetime_value = webrtc_turn.attributes.encodeLifetime(lifetime);
+    try builder.addAttribute(webrtc_turn.attributes.attribute_lifetime, &lifetime_value);
     try builder.addMessageIntegrity(key);
     try builder.addFingerprint();
     return builder.finish();
@@ -325,8 +326,8 @@ fn buildTurnLoopbackDataIndication(
         transaction_id,
     );
     defer builder.deinit();
-    try builder.addXorAddress(webrtc_turn.attribute_xor_peer_address, peer);
-    try builder.addAttribute(webrtc_turn.attribute_data, payload);
+    try builder.addXorAddress(webrtc_turn.attributes.attribute_xor_peer_address, peer);
+    try builder.addAttribute(webrtc_turn.attributes.attribute_data, payload);
     try builder.addMessageIntegrity(key);
     try builder.addFingerprint();
     return builder.finish();
@@ -367,8 +368,8 @@ pub fn webrtcRuntimeTestDecodeFixed(comptime length: usize, hex: []const u8) ![l
 
 pub fn webrtcRuntimeTestTransaction(
     value: u8,
-) [rivulet_crypto_transport.webrtc_stun.transaction_id_length]u8 {
-    var transaction: [rivulet_crypto_transport.webrtc_stun.transaction_id_length]u8 = @splat(value);
+) [webrtc_stun.transaction_id_length]u8 {
+    var transaction: [webrtc_stun.transaction_id_length]u8 = @splat(value);
     transaction[0] = value;
     transaction[transaction.len - 1] = value +% 1;
     return transaction;
@@ -376,7 +377,7 @@ pub fn webrtcRuntimeTestTransaction(
 
 pub fn buildWebRtcRuntimeTestOffer(
     allocator: std.mem.Allocator,
-    fingerprint: rivulet_crypto_transport.webrtc_sdp.Fingerprint,
+    fingerprint: rivulet_sdp.Fingerprint,
     ufrag: []const u8,
     password: []const u8,
     direction: []const u8,
@@ -405,12 +406,12 @@ pub fn buildWebRtcRuntimeTestOffer(
 
 pub fn buildWebRtcRuntimeTestBindingRequest(
     allocator: std.mem.Allocator,
-    transaction_id: [rivulet_crypto_transport.webrtc_stun.transaction_id_length]u8,
+    transaction_id: [webrtc_stun.transaction_id_length]u8,
     username: []const u8,
     password: []const u8,
     use_candidate: bool,
 ) ![]u8 {
-    const stun = rivulet_crypto_transport.webrtc_stun;
+    const stun = webrtc_stun;
     var builder = try stun.Builder.init(allocator, .request, .binding, transaction_id);
     defer builder.deinit();
     try builder.addText(stun.attribute_username, username);

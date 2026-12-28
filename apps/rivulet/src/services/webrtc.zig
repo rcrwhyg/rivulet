@@ -5,8 +5,12 @@ const rivulet_media = @import("rivulet-media");
 const rivulet_config = @import("rivulet-config");
 const rivulet_server = @import("rivulet-server");
 const rivulet_crypto_transport = @import("rivulet-crypto-transport");
+const rivulet_stun = @import("rivulet_stun");
 const rivulet_observability = @import("rivulet-observability");
 const endpoints = @import("../endpoints.zig");
+const rivulet_sdp = @import("rivulet_sdp");
+const rivulet_dtls = @import("rivulet_dtls");
+const rivulet_rtp = @import("rivulet_rtp");
 
 const stunEndpointFromAddress = endpoints.stunEndpointFromAddress;
 const sdpEndpointFromStun = endpoints.sdpEndpointFromStun;
@@ -52,11 +56,11 @@ pub const WebRtcOfferHandler = struct {
     slots: []WebRtcSessionSlot,
     certificate_der: []const u8,
     private_key: [32]u8,
-    fingerprint: rivulet_crypto_transport.webrtc_sdp.Fingerprint,
+    fingerprint: rivulet_sdp.Fingerprint,
     tracks: []const rivulet_media.Track,
     bindings: []const rivulet_crypto_transport.webrtc_rtp.Binding,
     codec_name: []const u8,
-    candidates: *const [3]rivulet_crypto_transport.webrtc_sdp.Candidate,
+    candidates: *const [3]rivulet_sdp.Candidate,
     candidate_count: *const usize,
     cipher_suites: []const u16,
     srtp_profiles: []const u16,
@@ -110,7 +114,7 @@ pub const WebRtcOfferHandler = struct {
             .big,
         ));
 
-        var remote = try rivulet_crypto_transport.webrtc_sdp.parseOffer(
+        var remote = try rivulet_sdp.webrtc.parseOffer(
             offer_sdp,
             allocator,
         );
@@ -254,10 +258,10 @@ pub const WebRtcRuntime = struct {
     slots: []WebRtcSessionSlot,
     certificate_der: []u8,
     private_key: [32]u8,
-    fingerprint: rivulet_crypto_transport.webrtc_sdp.Fingerprint,
+    fingerprint: rivulet_sdp.Fingerprint,
     tracks: [1]rivulet_media.Track,
     bindings: [1]rivulet_crypto_transport.webrtc_rtp.Binding,
-    candidates: [3]rivulet_crypto_transport.webrtc_sdp.Candidate,
+    candidates: [3]rivulet_sdp.Candidate,
     host_candidate_present: bool,
     candidate_count: usize,
     turn_client: ?*rivulet_server.TurnUdpClient = null,
@@ -301,7 +305,7 @@ pub const WebRtcRuntime = struct {
         );
         errdefer socket.close(io);
         const local_address = socket.localAddress();
-        const candidate_endpoint: ?rivulet_crypto_transport.webrtc_stun.Endpoint =
+        const candidate_endpoint: ?rivulet_stun.Endpoint =
             if (config.candidate_address.len != 0) blk: {
                 const advertised = std.Io.net.IpAddress.parse(
                     config.candidate_address,
@@ -320,7 +324,7 @@ pub const WebRtcRuntime = struct {
                 else
                     local_address.getPort(),
             );
-        var candidates: [3]rivulet_crypto_transport.webrtc_sdp.Candidate = undefined;
+        var candidates: [3]rivulet_sdp.Candidate = undefined;
         const candidate_count: usize = if (candidate_endpoint) |endpoint| blk: {
             candidates[0] = .{
                 .foundation = "rivulet",
@@ -342,7 +346,7 @@ pub const WebRtcRuntime = struct {
         );
         var private_key: [32]u8 = undefined;
         _ = try std.fmt.hexToBytes(&private_key, config.private_key_hex);
-        var fingerprint: rivulet_crypto_transport.webrtc_sdp.Fingerprint = .{
+        var fingerprint: rivulet_sdp.Fingerprint = .{
             .bytes = undefined,
         };
         std.crypto.hash.sha2.Sha256.hash(
@@ -400,10 +404,10 @@ pub const WebRtcRuntime = struct {
         self.turn_client = null;
         self.relay_sender = null;
         self.cipher_suites = .{
-            rivulet_crypto_transport.webrtc_dtls_handshake.cipher_suite_ecdhe_ecdsa_aes_128_gcm_sha256,
+            rivulet_dtls.handshake.cipher_suite_ecdhe_ecdsa_aes_128_gcm_sha256,
         };
         self.srtp_profiles = .{
-            rivulet_crypto_transport.webrtc_dtls_handshake.srtp_profile_aes_128_gcm,
+            rivulet_dtls.handshake.srtp_profile_aes_128_gcm,
         };
         self.reject_factory = .{};
         self.listener = try rivulet_server.WebRtcUdpListener.init(
@@ -628,7 +632,7 @@ pub const WebRtcRuntime = struct {
     fn requestSourceKeyframe(
         self: *WebRtcRuntime,
         stream_id: rivulet_core.StableId,
-        kind: rivulet_crypto_transport.webrtc_keyframe.Kind,
+        kind: rivulet_rtp.keyframe.Kind,
         now_us: u64,
     ) !void {
         const address_count = self.listener.sessionAddresses(self.address_scratch);

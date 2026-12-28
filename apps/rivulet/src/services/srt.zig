@@ -3,9 +3,9 @@ const rivulet_config = @import("rivulet-config");
 const rivulet_net = @import("rivulet-net");
 const rivulet_media = @import("rivulet-media");
 const rivulet_server = @import("rivulet-server");
-const rivulet_crypto_transport = @import("rivulet-crypto-transport");
 const rivulet_observability = @import("rivulet-observability");
 const clock = @import("../clock.zig");
+const rivulet_srt = @import("rivulet_srt");
 
 const readMonotonicNs = clock.readMonotonicNs;
 
@@ -48,7 +48,7 @@ pub const SrtRuntime = struct {
         errdefer socket.close(io);
         const local_address = socket.localAddress();
         const local_words = rivulet_server.srtAddressWords(local_address);
-        const encryption_cipher: rivulet_crypto_transport.srt_crypto.Cipher =
+        const encryption_cipher: rivulet_srt.crypto.Cipher =
             if (std.mem.eql(u8, config.encryption_cipher, "none"))
                 .none
             else if (std.mem.eql(u8, config.encryption_cipher, "aes_128"))
@@ -88,7 +88,7 @@ pub const SrtRuntime = struct {
             (@as(u64, config.delivery_delay_us) + std.time.us_per_ms - 1) /
                 std.time.us_per_ms,
         ) orelse return error.InvalidSrtConfig;
-        const listener_config: rivulet_crypto_transport.srt_handshake.ListenerConfig = .{
+        const listener_config: rivulet_srt.handshake.ListenerConfig = .{
             .local_socket_id = config.socket_id,
             .local_address = local_words,
             .local_port = local_address.getPort(),

@@ -2,14 +2,9 @@ const std = @import("std");
 const rivulet_config = @import("rivulet-config");
 const rivulet_core = @import("rivulet-core");
 const rivulet_observability = @import("rivulet-observability");
-const rivulet_protocols = @import("rivulet-protocols");
 const rivulet_server = @import("rivulet-server");
 const app = @import("app.zig");
 const cli = @import("cli.zig");
-
-comptime {
-    _ = rivulet_protocols;
-}
 
 pub fn main(init: std.process.Init) !void {
     const allocator = init.arena.allocator();

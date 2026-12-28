@@ -1,5 +1,5 @@
 const std = @import("std");
-const stun = @import("webrtc_stun.zig");
+const stun = @import("rivulet_stun");
 
 /// Sans-I/O extraction of RFC 8656 Section 11.5 ICMP error metadata from raw
 /// IPv4/IPv6 packets or OS-supplied ICMP message payloads.

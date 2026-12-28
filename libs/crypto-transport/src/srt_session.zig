@@ -10,7 +10,7 @@ const tsbpd_mod = srt_pkg.tsbpd;
 const congestion_mod = srt_pkg.congestion;
 const rtt_mod = srt_pkg.rtt;
 const ack_frequency_mod = srt_pkg.ack_frequency;
-const codec_conformance = @import("rivulet-protocols").codec_conformance;
+const h264_pkg = @import("rivulet_rtp_h264");
 
 /// A sans-I/O SRT media data-path facade. It composes the wire codec, receiver
 /// loss tracking, ACK/NAK handling, retransmission queues and TSBPD delivery
@@ -1120,7 +1120,7 @@ pub const SrtMediaSession = struct {
                 .ends_access_unit = true,
                 .keyframe = self.config.track.codec == .h264 and
                     self.config.track.payload_format == .annexb_elementary and
-                    codec_conformance.h264AnnexbKeyframe(bytes),
+                    h264_pkg.isKeyframe(bytes),
             },
             .payload = payload,
         };

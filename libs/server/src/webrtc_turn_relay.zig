@@ -1,9 +1,10 @@
 const std = @import("std");
 const net = @import("rivulet-net");
-const crypto = @import("rivulet-crypto-transport");
 const turn_udp = @import("turn_udp_client.zig");
 const peer_mod = @import("webrtc_udp_peer.zig");
-const stun = crypto.webrtc_stun;
+const stun = @import("rivulet_stun");
+const turn_attributes = @import("rivulet_turn").attributes;
+const turn_framing = @import("rivulet_turn").framing;
 
 const permission_retry_us: u64 = 5_000_000;
 const pending_permission_ttl_us: u64 = 10_000_000;
@@ -11,8 +12,8 @@ const channel_bind_retry_us: u64 = 5_000_000;
 const channel_bind_ttl_us: u64 = 10_000_000;
 const relay_channel_span: usize = @as(
     usize,
-    crypto.webrtc_turn.channel_number_max -
-        crypto.webrtc_turn.channel_number_min,
+    turn_attributes.channel_number_max -
+        turn_attributes.channel_number_min,
 ) + 1;
 
 const PendingPermission = struct {
@@ -252,7 +253,7 @@ pub const WebRtcRelaySender = struct {
         const client = self.turn.turnClientConst();
         if (client.channelCount() >= client.channelLimit()) return null;
         for (0..relay_channel_span) |offset| {
-            const candidate = crypto.webrtc_turn.channel_number_min +
+            const candidate = turn_attributes.channel_number_min +
                 @as(u16, @intCast(offset));
             if (client.channel(candidate) != null) continue;
             if (self.channelNumberPending(candidate)) continue;
@@ -324,7 +325,6 @@ fn buildTurnTestAllocateSuccess(
     relayed: stun.Endpoint,
     lifetime: u32,
 ) ![]u8 {
-    const turn = crypto.webrtc_turn;
     var builder = try stun.Builder.init(
         allocator,
         .success_response,
@@ -332,9 +332,9 @@ fn buildTurnTestAllocateSuccess(
         transaction_id,
     );
     defer builder.deinit();
-    try builder.addXorAddress(turn.attribute_xor_relayed_address, relayed);
-    const lifetime_value = turn.encodeLifetime(lifetime);
-    try builder.addAttribute(turn.attribute_lifetime, &lifetime_value);
+    try builder.addXorAddress(turn_attributes.attribute_xor_relayed_address, relayed);
+    const lifetime_value = turn_attributes.encodeLifetime(lifetime);
+    try builder.addAttribute(turn_attributes.attribute_lifetime, &lifetime_value);
     try builder.addMessageIntegrity(key);
     try builder.addFingerprint();
     return builder.finish();
@@ -397,7 +397,7 @@ test "WebRTC relay sender binds TURN channels and preserves Send fallback" {
     );
     defer turn_client.deinit();
 
-    const key = crypto.webrtc_turn.deriveLongTermCredentialKey(
+    const key = turn_attributes.deriveLongTermCredentialKey(
         "user",
         "realm",
         "pass",
@@ -474,20 +474,20 @@ test "WebRTC relay sender binds TURN channels and preserves Send fallback" {
         channel_message.class,
     );
     try channel_message.validateMessageIntegrity(&key);
-    const channel_number = try crypto.webrtc_turn.parseChannelNumber(
+    const channel_number = try turn_attributes.parseChannelNumber(
         (try channel_message.find(
-            crypto.webrtc_turn.attribute_channel_number,
+            turn_attributes.attribute_channel_number,
         )).?.value,
     );
     try std.testing.expect(
-        channel_number >= crypto.webrtc_turn.channel_number_min,
+        channel_number >= turn_attributes.channel_number_min,
     );
     try std.testing.expect(
-        channel_number <= crypto.webrtc_turn.channel_number_max,
+        channel_number <= turn_attributes.channel_number_max,
     );
-    const channel_peer = try crypto.webrtc_turn.parseXorPeerAddress(
+    const channel_peer = try turn_attributes.parseXorPeerAddress(
         (try channel_message.find(
-            crypto.webrtc_turn.attribute_xor_peer_address,
+            turn_attributes.attribute_xor_peer_address,
         )).?.value,
         channel_message.transaction_id,
     );
@@ -507,14 +507,14 @@ test "WebRTC relay sender binds TURN channels and preserves Send fallback" {
     try std.testing.expectEqualStrings(
         "second",
         (try fallback_message.find(
-            crypto.webrtc_turn.attribute_data,
+            turn_attributes.attribute_data,
         )).?.value,
     );
     const peer_attribute =
         (try fallback_message.find(
-            crypto.webrtc_turn.attribute_xor_peer_address,
+            turn_attributes.attribute_xor_peer_address,
         )).?;
-    const parsed_peer = try crypto.webrtc_turn.parseXorPeerAddress(
+    const parsed_peer = try turn_attributes.parseXorPeerAddress(
         peer_attribute.value,
         fallback_message.transaction_id,
     );
@@ -534,7 +534,7 @@ test "WebRTC relay sender binds TURN channels and preserves Send fallback" {
     try std.testing.expectEqualStrings(
         "third",
         (try pending_message.find(
-            crypto.webrtc_turn.attribute_data,
+            turn_attributes.attribute_data,
         )).?.value,
     );
 
@@ -558,13 +558,13 @@ test "WebRTC relay sender binds TURN channels and preserves Send fallback" {
     try relay_sender.sender().send(peer_address, "fourth", 1_700_000);
     var channel_data_packet = try server_socket.receive(io, allocator, 65_535);
     defer channel_data_packet.packet.release();
-    const channel_data = try crypto.webrtc_turn.parseChannelDataExact(
+    const channel_data = try turn_framing.parseChannelDataExact(
         channel_data_packet.packet.bytes(),
     );
     try std.testing.expectEqual(channel_number, channel_data.channel);
     try std.testing.expectEqualStrings("fourth", channel_data.data);
 
-    const inbound_wire = try crypto.webrtc_turn.encodeChannelData(
+    const inbound_wire = try turn_framing.encodeChannelData(
         allocator,
         channel_number,
         "inbound",

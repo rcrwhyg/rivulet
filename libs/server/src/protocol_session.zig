@@ -1,12 +1,10 @@
 const std = @import("std");
 const core = @import("rivulet-core");
 const media = @import("rivulet-media");
-const protocols = @import("rivulet-protocols");
+const rtsp = @import("rivulet_rtsp");
 const registry_mod = @import("registry.zig");
 
-pub const rtsp = protocols.rtsp;
-
-pub const BindingError = rtsp.SessionError || registry_mod.PolicyHookError || core.Error || error{
+pub const BindingError = rtsp.session.SessionError || registry_mod.PolicyHookError || core.Error || error{
     UnexpectedState,
     InvalidRequest,
 };
@@ -19,7 +17,7 @@ pub const BindingError = rtsp.SessionError || registry_mod.PolicyHookError || co
 /// promotes it to live, and TEARDOWN closes it.
 pub const RtspRegistryBinding = struct {
     allocator: std.mem.Allocator,
-    core: *rtsp.SessionCore,
+    core: *rtsp.session.SessionCore,
     registry: *registry_mod.Registry,
     stream_id: core.StableId,
     registry_session_id: ?core.StableId = null,
@@ -27,7 +25,7 @@ pub const RtspRegistryBinding = struct {
 
     pub fn init(
         allocator: std.mem.Allocator,
-        core: *rtsp.SessionCore,
+        core: *rtsp.session.SessionCore,
         registry: *registry_mod.Registry,
         stream_id: core.StableId,
     ) RtspRegistryBinding {
@@ -39,8 +37,8 @@ pub const RtspRegistryBinding = struct {
         };
     }
 
-    pub fn handleRequest(self: *RtspRegistryBinding, request: *const rtsp.Request) BindingError!rtsp.HandleResult {
-        const result: BindingError!rtsp.HandleResult = switch (request.method) {
+    pub fn handleRequest(self: *RtspRegistryBinding, request: *const rtsp.message.Request) BindingError!rtsp.session.HandleResult {
+        const result: BindingError!rtsp.session.HandleResult = switch (request.method) {
             .SETUP => try self.setup(request),
             .PLAY => try self.play(request),
             .PAUSE => try self.pause(request),
@@ -50,7 +48,7 @@ pub const RtspRegistryBinding = struct {
         return result;
     }
 
-    fn setup(self: *RtspRegistryBinding, request: *const rtsp.Request) BindingError!rtsp.HandleResult {
+    fn setup(self: *RtspRegistryBinding, request: *const rtsp.message.Request) BindingError!rtsp.session.HandleResult {
         try self.registry.authorizeSession(.{
             .stream_id = self.stream_id,
             .role = .consumer,
@@ -83,7 +81,7 @@ pub const RtspRegistryBinding = struct {
         return result;
     }
 
-    fn play(self: *RtspRegistryBinding, request: *const rtsp.Request) BindingError!rtsp.HandleResult {
+    fn play(self: *RtspRegistryBinding, request: *const rtsp.message.Request) BindingError!rtsp.session.HandleResult {
         const result = try self.core.handle(request);
         if (result.status / 100 != 2) return result;
         const registry_session = self.registrySession() orelse return error.UnexpectedState;
@@ -91,7 +89,7 @@ pub const RtspRegistryBinding = struct {
         return result;
     }
 
-    fn pause(self: *RtspRegistryBinding, request: *const rtsp.Request) BindingError!rtsp.HandleResult {
+    fn pause(self: *RtspRegistryBinding, request: *const rtsp.message.Request) BindingError!rtsp.session.HandleResult {
         const result = try self.core.handle(request);
         if (result.status / 100 != 2) return result;
         const registry_session = self.registrySession() orelse return error.UnexpectedState;
@@ -99,7 +97,7 @@ pub const RtspRegistryBinding = struct {
         return result;
     }
 
-    fn teardown(self: *RtspRegistryBinding, request: *const rtsp.Request) BindingError!rtsp.HandleResult {
+    fn teardown(self: *RtspRegistryBinding, request: *const rtsp.message.Request) BindingError!rtsp.session.HandleResult {
         const result = try self.core.handle(request);
         if (result.status / 100 != 2) return result;
         if (self.registry_session_open) {
@@ -125,13 +123,13 @@ fn logicalNow() u64 {
 
 fn renderRequest(
     allocator: std.mem.Allocator,
-    method: rtsp.Method,
+    method: rtsp.message.Method,
     target: []const u8,
     cseq: u32,
     session: ?[]const u8,
     transport: ?[]const u8,
 ) std.mem.Allocator.Error![]u8 {
-    return rtsp.renderRequest(allocator, method, target, cseq, session, transport, null, "");
+    return rtsp.message.renderRequest(allocator, method, target, cseq, session, transport, null, "");
 }
 
 test "RTSP session binding maps lifecycle and transport metadata to registry" {
@@ -148,8 +146,8 @@ test "RTSP session binding maps lifecycle and transport metadata to registry" {
     };
     const stream = try registry.createStream(.{ .key = key, .tracks = &tracks }, 0);
 
-    const core = try allocator.create(rtsp.SessionCore);
-    core.* = rtsp.SessionCore.init(allocator, prng.random(), "rtsp://rivulet.local/live");
+    const core = try allocator.create(rtsp.session.SessionCore);
+    core.* = rtsp.session.SessionCore.init(allocator, prng.random(), "rtsp://rivulet.local/live");
     defer {
         core.deinit();
         allocator.destroy(core);
@@ -157,11 +155,11 @@ test "RTSP session binding maps lifecycle and transport metadata to registry" {
     var binding = RtspRegistryBinding.init(allocator, core, &registry, stream.id);
 
     const sequence = [_]struct {
-        method: rtsp.Method,
+        method: rtsp.message.Method,
         target: []const u8,
         transport: ?[]const u8,
         needs_session: bool,
-        expected_state: rtsp.SessionState,
+        expected_state: rtsp.session.SessionState,
     }{
         .{ .method = .DESCRIBE, .target = "/live/camera", .transport = null, .needs_session = false, .expected_state = .described },
         .{ .method = .SETUP, .target = "/live/camera/streamid=0", .transport = "RTP/AVP/TCP;unicast;interleaved=0-1", .needs_session = false, .expected_state = .setup },
@@ -175,7 +173,7 @@ test "RTSP session binding maps lifecycle and transport metadata to registry" {
         const session: ?[]const u8 = if (step.needs_session) core.sessionId() else null;
         const wire = try renderRequest(allocator, step.method, step.target, cseq, session, step.transport);
         defer allocator.free(wire);
-        var request = try rtsp.parseRequest(allocator, wire, 4096);
+        var request = try rtsp.message.parseRequest(allocator, wire, 4096);
         defer request.deinit(allocator);
         var result = try binding.handleRequest(&request);
         defer result.deinit(allocator);
@@ -219,8 +217,8 @@ test "RTSP setup policy preflight happens before protocol mutation" {
     registry.policy_context = @ptrCast(&registry);
     registry.policy_hook = Context.hook;
 
-    const core = try allocator.create(rtsp.SessionCore);
-    core.* = rtsp.SessionCore.init(allocator, prng.random(), "rtsp://rivulet.local/live");
+    const core = try allocator.create(rtsp.session.SessionCore);
+    core.* = rtsp.session.SessionCore.init(allocator, prng.random(), "rtsp://rivulet.local/live");
     defer {
         core.deinit();
         allocator.destroy(core);
@@ -228,10 +226,10 @@ test "RTSP setup policy preflight happens before protocol mutation" {
     var binding = RtspRegistryBinding.init(allocator, core, &registry, stream.id);
     const wire = try renderRequest(allocator, .SETUP, "/live/camera/streamid=0", 1, null, "RTP/AVP/TCP;unicast;interleaved=0-1");
     defer allocator.free(wire);
-    var request = try rtsp.parseRequest(allocator, wire, 4096);
+    var request = try rtsp.message.parseRequest(allocator, wire, 4096);
     defer request.deinit(allocator);
     try std.testing.expectError(error.PolicyDenied, binding.handleRequest(&request));
-    try std.testing.expectEqual(rtsp.SessionState.idle, core.state);
+    try std.testing.expectEqual(rtsp.session.SessionState.idle, core.state);
     try std.testing.expect(core.negotiated_transport == null);
     try std.testing.expectEqual(@as(usize, 0), registry.sessionCount());
 }

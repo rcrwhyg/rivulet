@@ -4,6 +4,7 @@ const media = @import("rivulet-media");
 const registry_mod = @import("registry.zig");
 const session_mod = @import("srt_media_session.zig");
 const crypto = @import("rivulet-crypto-transport");
+const rivulet_srt = @import("rivulet_srt");
 
 pub const Error = core.Error || error{
     NotSubscriber,
@@ -146,7 +147,7 @@ pub const SrtSubscriberBridge = struct {
         const timestamp_microseconds = frameTimestampMicroseconds(frame);
         const outbound = self.session.enqueueFrame(self.allocator, .{
             .payload = frame.bytes(),
-            .message_number = @truncate(frame.sequence & crypto.srt.message_mask),
+            .message_number = @truncate(frame.sequence & rivulet_srt.framing.message_mask),
             .timestamp_microseconds = timestamp_microseconds,
             .enqueued_at_microseconds = frame.wallclock_ns / std.time.ns_per_us,
         }, frame.wallclock_ns) catch |err| switch (err) {
@@ -171,7 +172,7 @@ fn frameTimestampMicroseconds(frame: *const media.Frame) u32 {
 fn payloadBytes(frame: crypto.srt_session.OutboundFrame) usize {
     if (frame.packets.len == 0) return 0;
     var total: usize = 0;
-    for (frame.packets) |wire| total += wire.len - crypto.srt.header_length;
+    for (frame.packets) |wire| total += wire.len - rivulet_srt.framing.header_length;
     return total;
 }
 
@@ -223,12 +224,12 @@ test "SRT subscriber bridge packetizes media frames into bounded outbound queue"
         .stream_id = "srt-playback",
     };
     _ = try registry.createStream(.{ .key = stream_key }, 1);
-    const stream_id = try crypto.srt.formatStreamId(allocator, stream_key, .subscriber);
+    const stream_id = try crypto.srt_stream_id.formatStreamId(allocator, stream_key, .subscriber);
     defer allocator.free(stream_id);
-    var caller = try crypto.srt_handshake.CallerHandshake.init(.{
+    var caller = try rivulet_srt.handshake.CallerHandshake.init(.{
         .caller_socket_id = 0x1111_1111,
         .initial_sequence = 100,
-        .maximum_transmission_unit = crypto.srt.max_mtu,
+        .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
         .maximum_flow_window = 1_024,
         .stream_id = stream_id,
         .advertised_cipher = .none,
@@ -248,7 +249,7 @@ test "SRT subscriber bridge packetizes media frames into bounded outbound queue"
             .local_address = .{ 0x7f00_0001, 0, 0, 0 },
             .local_port = 9710,
             .advertised_cipher = .aes_128,
-            .maximum_transmission_unit = crypto.srt.max_mtu,
+            .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
             .maximum_flow_window = 1_024,
             .cookie_secret = "srt-cookie-secret",
         },
@@ -281,7 +282,7 @@ test "SRT subscriber bridge packetizes media frames into bounded outbound queue"
         300,
     );
     try std.testing.expect(confirmation == null);
-    try std.testing.expectEqual(crypto.srt.StreamRole.subscriber, session.role.?);
+    try std.testing.expectEqual(crypto.srt_stream_id.StreamRole.subscriber, session.role.?);
 
     var bridge = try SrtSubscriberBridge.init(allocator, &session, &pipeline, 1, 8_000);
     defer bridge.deinit();
@@ -309,8 +310,8 @@ test "SRT subscriber bridge packetizes media frames into bounded outbound queue"
     var outbound = bridge.popOutbound().?;
     defer outbound.deinit(allocator);
     try std.testing.expectEqual(@as(usize, 3), outbound.packets.len);
-    const first = try crypto.srt.parseExact(outbound.packets[0]);
-    try std.testing.expectEqual(crypto.srt.PacketPosition.first, first.data.position);
+    const first = try rivulet_srt.framing.parseExact(outbound.packets[0]);
+    try std.testing.expectEqual(rivulet_srt.framing.PacketPosition.first, first.data.position);
     try std.testing.expectEqual(@as(u32, 78), first.data.message_number);
     try std.testing.expectEqual(@as(u32, 1_000_000), first.data.timestamp_microseconds);
     try std.testing.expectEqual(@as(usize, 0), bridge.queuedFrames());
@@ -342,16 +343,16 @@ test "SRT subscriber bridge replays cached GOP for late subscribers" {
         .stream_id = "srt-late-join",
     };
     _ = try registry.createStream(.{ .key = stream_key }, 1);
-    const stream_id = try crypto.srt.formatStreamId(
+    const stream_id = try crypto.srt_stream_id.formatStreamId(
         allocator,
         stream_key,
         .subscriber,
     );
     defer allocator.free(stream_id);
-    var caller = try crypto.srt_handshake.CallerHandshake.init(.{
+    var caller = try rivulet_srt.handshake.CallerHandshake.init(.{
         .caller_socket_id = 0x1111_1111,
         .initial_sequence = 100,
-        .maximum_transmission_unit = crypto.srt.max_mtu,
+        .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
         .maximum_flow_window = 1_024,
         .stream_id = stream_id,
         .advertised_cipher = .none,
@@ -371,7 +372,7 @@ test "SRT subscriber bridge replays cached GOP for late subscribers" {
             .local_address = .{ 0x7f00_0001, 0, 0, 0 },
             .local_port = 9710,
             .advertised_cipher = .none,
-            .maximum_transmission_unit = crypto.srt.max_mtu,
+            .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
             .maximum_flow_window = 1_024,
             .cookie_secret = "late-join-cookie-secret",
         },
@@ -469,14 +470,14 @@ test "SRT subscriber bridge replays cached GOP for late subscribers" {
     var first = bridge.popOutbound().?;
     defer first.deinit(allocator);
     try std.testing.expectEqual(@as(usize, 1), first.packets.len);
-    const parsed_first = try crypto.srt.parseExact(first.packets[0]);
+    const parsed_first = try rivulet_srt.framing.parseExact(first.packets[0]);
     try std.testing.expectEqualStrings("KKK", parsed_first.data.payload[0..3]);
     try std.testing.expectEqual(@as(u32, 1), parsed_first.data.message_number);
 
     var second = bridge.popOutbound().?;
     defer second.deinit(allocator);
     try std.testing.expectEqual(@as(usize, 1), second.packets.len);
-    const parsed_second = try crypto.srt.parseExact(second.packets[0]);
+    const parsed_second = try rivulet_srt.framing.parseExact(second.packets[0]);
     try std.testing.expectEqualStrings("III", parsed_second.data.payload[0..3]);
 }
 
@@ -505,16 +506,16 @@ test "SRT subscriber bridge re-admits after logical source restart" {
         .stream_id = "srt-restart",
     };
     _ = try registry.createStream(.{ .key = stream_key }, 1);
-    const stream_id = try crypto.srt.formatStreamId(
+    const stream_id = try crypto.srt_stream_id.formatStreamId(
         allocator,
         stream_key,
         .subscriber,
     );
     defer allocator.free(stream_id);
-    var caller = try crypto.srt_handshake.CallerHandshake.init(.{
+    var caller = try rivulet_srt.handshake.CallerHandshake.init(.{
         .caller_socket_id = 0x1111_1111,
         .initial_sequence = 100,
-        .maximum_transmission_unit = crypto.srt.max_mtu,
+        .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
         .maximum_flow_window = 1_024,
         .stream_id = stream_id,
         .advertised_cipher = .none,
@@ -534,7 +535,7 @@ test "SRT subscriber bridge re-admits after logical source restart" {
             .local_address = .{ 0x7f00_0001, 0, 0, 0 },
             .local_port = 9710,
             .advertised_cipher = .none,
-            .maximum_transmission_unit = crypto.srt.max_mtu,
+            .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
             .maximum_flow_window = 1_024,
             .cookie_secret = "source-restart-cookie",
         },

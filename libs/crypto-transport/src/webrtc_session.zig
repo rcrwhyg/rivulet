@@ -2,12 +2,14 @@ const std = @import("std");
 const core = @import("rivulet-core");
 const media = @import("rivulet-media");
 const net = @import("rivulet-net");
-const stun = @import("webrtc_stun.zig");
-const sdp_mod = @import("webrtc_sdp.zig");
+const stun = @import("rivulet_stun");
+const sdp_mod = @import("rivulet_sdp");
 const signaling_mod = @import("webrtc_signaling.zig");
-const ice_mod = @import("webrtc_ice_lite.zig");
+const ice_mod = @import("rivulet_ice");
+const dtls_pkg = @import("rivulet_dtls");
+const dtls_srtp = dtls_pkg.dtls_srtp;
 const dtls_mod = @import("webrtc_dtls_srtp.zig");
-const srtp_mod = @import("webrtc_srtp.zig");
+const srtp_mod = @import("rivulet_srtp");
 const rtp_mod = @import("webrtc_rtp.zig");
 const rtp_pkg = @import("rivulet_rtp");
 const feedback_mod = rtp_pkg.rtcp.feedback;
@@ -19,13 +21,12 @@ const rtx_suppress = rtp_pkg.rtx_suppression;
 const bandwidth_mod = rtp_pkg.bandwidth;
 const rtp_extensions = rtp_pkg.header_extensions;
 const extension_map = rtp_pkg.extension_map;
-const protocols = @import("rivulet-protocols");
 
 /// A sans-I/O WebRTC media-session facade. It composes WHIP/WHEP signaling,
 /// ICE-lite binding checks, DTLS-SRTP key configurations and RTP/RTCP media
 /// handling. HTTP, UDP, DTLS and timers remain adapter responsibilities.
 pub const SessionError = signaling_mod.SignalingError || ice_mod.IceError ||
-    dtls_mod.DtlsSrtpError || srtp_mod.SrtpError || rtp_mod.WebRtcRtpError ||
+    dtls_srtp.DtlsSrtpError || srtp_mod.SrtpError || rtp_mod.WebRtcRtpError ||
     feedback_mod.Error || schedule_mod.Error || keyframe_mod.Error || twcc_mod.Error ||
     bandwidth_mod.Error ||
     error{UnexpectedState};
@@ -96,8 +97,8 @@ pub const Config = struct {
 };
 
 pub const SecurityConfig = struct {
-    profile: dtls_mod.ProtectionProfile,
-    dtls_role: dtls_mod.DtlsRole,
+    profile: dtls_srtp.ProtectionProfile,
+    dtls_role: dtls_srtp.DtlsRole,
     exported_keying_material: []const u8,
     remote_fingerprint: sdp_mod.Fingerprint,
 };
@@ -179,7 +180,7 @@ pub const WebRtcMediaSession = struct {
     data_channel_negotiated: bool = false,
     signaling: signaling_mod.WebRtcSignalingSession,
     ice: ice_mod.IceLiteSession,
-    keys: ?dtls_mod.SessionKeys = null,
+    keys: ?dtls_srtp.SessionKeys = null,
     srtp_send: ?srtp_mod.SrtpRtpContext = null,
     srtp_receive: ?srtp_mod.SrtpRtpContext = null,
     srtcp_send: ?srtp_mod.SrtcpContext = null,
@@ -242,7 +243,7 @@ pub const WebRtcMediaSession = struct {
         const bandwidth_controller = try bandwidth_mod.Controller.init(.{}, 0);
         const rtx_suppressor = rtx_suppress.Suppressor.init(.{});
 
-        var keys: ?dtls_mod.SessionKeys = null;
+        var keys: ?dtls_srtp.SessionKeys = null;
         var srtp_send: ?srtp_mod.SrtpRtpContext = null;
         var srtp_receive: ?srtp_mod.SrtpRtpContext = null;
         var srtcp_send: ?srtp_mod.SrtcpContext = null;
@@ -315,7 +316,7 @@ pub const WebRtcMediaSession = struct {
         self.* = undefined;
     }
 
-    pub fn sessionKeys(self: *const WebRtcMediaSession) ?*const dtls_mod.SessionKeys {
+    pub fn sessionKeys(self: *const WebRtcMediaSession) ?*const dtls_srtp.SessionKeys {
         if (self.keys) |*keys| return keys;
         return null;
     }
@@ -325,7 +326,7 @@ pub const WebRtcMediaSession = struct {
     /// the caller's copy is zeroized and invalidated.
     pub fn installSessionKeys(
         self: *WebRtcMediaSession,
-        keys: *dtls_mod.SessionKeys,
+        keys: *dtls_srtp.SessionKeys,
     ) SessionError!void {
         if (self.state != .answered and self.state != .ready) return error.UnexpectedState;
         if (!dtls_mod.matchesSdpFingerprint(
@@ -404,7 +405,7 @@ pub const WebRtcMediaSession = struct {
         offer: []const u8,
     ) SessionError!signaling_mod.AnsweredResource {
         if (self.state != .created) return error.UnexpectedState;
-        var remote = try sdp_mod.parseOfferWithOptions(
+        var remote = try sdp_mod.webrtc.parseOfferWithOptions(
             offer,
             allocator,
             .{
@@ -600,7 +601,7 @@ pub const WebRtcMediaSession = struct {
         self: *WebRtcMediaSession,
         allocator: std.mem.Allocator,
         track_id: u16,
-        packet: protocols.rtsp.rtp.Outbound,
+        packet: rtp_pkg.Outbound,
     ) SessionError![]u8 {
         if (self.state != .ready) return error.UnexpectedState;
         const plain = try self.rtp.encodeRtp(track_id, packet);
@@ -1257,7 +1258,7 @@ test "WebRTC media session answers offer, accepts ICE and protects media" {
             },
         },
     };
-    var exported = try dtls_mod.createExportedKeyingMaterial(allocator, .aes_128_gcm);
+    var exported = try dtls_srtp.createExportedKeyingMaterial(allocator, .aes_128_gcm);
     defer exported.deinit(allocator);
     for (exported.bytes, 0..) |*byte, index| byte.* = @truncate(index + 1);
 
@@ -1352,7 +1353,7 @@ test "WebRTC media session answers offer, accepts ICE and protects media" {
         session.sessionKeys().?.srtp_receive,
     );
     defer peer_srtp.deinit();
-    const first_rtp = try protocols.rtsp.rtp.encode(allocator, .{
+    const first_rtp = try rtp_pkg.encode(allocator, .{
         .marker = false,
         .payload_type = 96,
         .sequence = 1,
@@ -1365,7 +1366,7 @@ test "WebRTC media session answers offer, accepts ICE and protects media" {
     defer allocator.free(protected_first);
     try std.testing.expect((try session.handleMediaDatagram(allocator, protected_first)) == .rtp_buffered);
 
-    const last_rtp = try protocols.rtsp.rtp.encode(allocator, .{
+    const last_rtp = try rtp_pkg.encode(allocator, .{
         .marker = true,
         .payload_type = 96,
         .sequence = 3,
@@ -1378,7 +1379,7 @@ test "WebRTC media session answers offer, accepts ICE and protects media" {
     defer allocator.free(protected_last);
     try std.testing.expect((try session.handleMediaDatagram(allocator, protected_last)) == .rtp_buffered);
 
-    const middle_rtp = try protocols.rtsp.rtp.encode(allocator, .{
+    const middle_rtp = try rtp_pkg.encode(allocator, .{
         .marker = false,
         .payload_type = 96,
         .sequence = 2,
@@ -1410,7 +1411,7 @@ test "WebRTC media session answers offer, accepts ICE and protects media" {
     defer peer_receive.deinit();
     const plain_outbound = try peer_receive.unprotectRtpDatagram(allocator, outbound);
     defer allocator.free(plain_outbound);
-    const parsed_outbound = try protocols.rtsp.rtp.parse(plain_outbound);
+    const parsed_outbound = try rtp_pkg.parse(plain_outbound);
     try std.testing.expect(parsed_outbound.marker);
     try std.testing.expectEqualStrings("outbound", parsed_outbound.payload);
 
@@ -1435,7 +1436,7 @@ test "WebRTC media session answers offer, accepts ICE and protects media" {
     defer frame_receive.deinit();
     const plain_frame = try frame_receive.unprotectRtpDatagram(allocator, protected_frame);
     defer allocator.free(plain_frame);
-    const parsed_frame = try protocols.rtsp.rtp.parse(plain_frame);
+    const parsed_frame = try rtp_pkg.parse(plain_frame);
     try std.testing.expectEqual(@as(u16, 0), parsed_frame.sequence);
     try std.testing.expectEqual(@as(u32, 180_000), parsed_frame.timestamp);
     try std.testing.expect(parsed_frame.marker);
@@ -1472,7 +1473,7 @@ test "WebRTC media session answers offer, accepts ICE and protects media" {
     defer peer_srtcp.deinit();
     const plain_sender_reports = try peer_srtcp.unprotectRtcp(allocator, sender_reports);
     defer allocator.free(plain_sender_reports);
-    var sender_compound = try protocols.rtsp.rtcp.parseCompound(allocator, plain_sender_reports);
+    var sender_compound = try rtp_pkg.rtcp.parseCompound(allocator, plain_sender_reports);
     defer sender_compound.deinit(allocator);
     const sender_report = sender_compound.packets[0].sender_report;
     try std.testing.expectEqual(@as(u32, 0x1234_5678), sender_report.sender_ssrc);
@@ -1486,7 +1487,7 @@ test "WebRTC media session answers offer, accepts ICE and protects media" {
     defer allocator.free(sender_compound_wire);
     const plain_sender_compound = try peer_srtcp.unprotectRtcp(allocator, sender_compound_wire);
     defer allocator.free(plain_sender_compound);
-    var compound_packets = try protocols.rtsp.rtcp.parseCompound(allocator, plain_sender_compound);
+    var compound_packets = try rtp_pkg.rtcp.parseCompound(allocator, plain_sender_compound);
     defer compound_packets.deinit(allocator);
     try std.testing.expectEqual(@as(usize, 2), compound_packets.packets.len);
     try std.testing.expectEqual(@as(u32, 3), compound_packets.packets[0].sender_report.ntp_msb);
@@ -1528,7 +1529,7 @@ test "WebRTC media session answers offer, accepts ICE and protects media" {
     );
     const extension_bytes = try extension_builder.build(allocator, 1);
     defer allocator.free(extension_bytes);
-    const extension_rtp = try protocols.rtsp.rtp.encode(allocator, .{
+    const extension_rtp = try rtp_pkg.encode(allocator, .{
         .marker = true,
         .payload_type = 96,
         .sequence = 4,
@@ -1629,7 +1630,7 @@ test "WebRTC media session answers offer, accepts ICE and protects media" {
     const pending_feedback = try feedback_mod.parse(plain_pending);
     try std.testing.expect(pending_feedback == .pli);
 
-    const keyframe_rtp = try protocols.rtsp.rtp.encode(allocator, .{
+    const keyframe_rtp = try rtp_pkg.encode(allocator, .{
         .marker = true,
         .payload_type = 96,
         .sequence = 5,
@@ -1789,7 +1790,7 @@ test "WebRTC media session defers SRTP security until DTLS keys are installed" {
 
     var answer = try session.handleOffer(allocator, offer_sdp);
     defer answer.deinit(allocator);
-    var exported = try dtls_mod.createExportedKeyingMaterial(allocator, .aes_128_gcm);
+    var exported = try dtls_srtp.createExportedKeyingMaterial(allocator, .aes_128_gcm);
     defer exported.deinit(allocator);
     for (exported.bytes, 0..) |*byte, index| byte.* = @truncate(index + 1);
 
@@ -1891,9 +1892,9 @@ test "WebRTC media session installs offered MID extension on outbound RTP" {
         1_200,
     );
     defer packet.deinit(allocator);
-    const wire = try protocols.rtsp.rtp.encode(allocator, packet.packet);
+    const wire = try rtp_pkg.encode(allocator, packet.packet);
     defer allocator.free(wire);
-    const parsed = try protocols.rtsp.rtp.parse(wire);
+    const parsed = try rtp_pkg.parse(wire);
     const extension = parsed.extension.?;
     try std.testing.expectEqualStrings(
         "0",

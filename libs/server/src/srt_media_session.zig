@@ -7,6 +7,7 @@ const crypto = @import("rivulet-crypto-transport");
 const observability = @import("rivulet-observability");
 const metrics_source = @import("metrics_source.zig");
 const srt_metrics = @import("srt_metrics.zig");
+const rivulet_srt = @import("rivulet_srt");
 
 pub const Error = binding_mod.SrtHandshakeError || crypto.srt_session.SessionError || error{
     UnexpectedState,
@@ -52,7 +53,7 @@ pub const MediaOptions = struct {
 
     pub fn validate(self: *const MediaOptions) Error!void {
         if (self.track.clock_rate == 0 or !self.track.enabled) return error.InvalidArgument;
-        if (self.local_initial_sequence >= crypto.srt.sequence_modulus) return error.InvalidArgument;
+        if (self.local_initial_sequence >= rivulet_srt.framing.sequence_modulus) return error.InvalidArgument;
     }
 };
 
@@ -65,7 +66,7 @@ pub const SrtMediaServerSession = struct {
     options: MediaOptions,
     handshake: binding_mod.SrtHandshakeSession,
     data: ?crypto.srt_session.SrtMediaSession = null,
-    role: ?crypto.srt.StreamRole = null,
+    role: ?crypto.srt_stream_id.StreamRole = null,
     state: State = .listening,
     producer_resolver: ?ProducerResolver = null,
     metrics_registration: metrics_source.MetricsRegistration = .{},
@@ -74,7 +75,7 @@ pub const SrtMediaServerSession = struct {
         allocator: std.mem.Allocator,
         registry: *registry_mod.Registry,
         producer: *media.Pipeline,
-        listener: crypto.srt_handshake.ListenerConfig,
+        listener: rivulet_srt.handshake.ListenerConfig,
         options: MediaOptions,
     ) Error!SrtMediaServerSession {
         try options.validate();
@@ -427,16 +428,16 @@ pub const SrtMediaServerSession = struct {
         self.state = .closed;
     }
 
-    fn activate(self: *SrtMediaServerSession, role: crypto.srt.StreamRole, now_ns: u64) Error!void {
+    fn activate(self: *SrtMediaServerSession, role: crypto.srt_stream_id.StreamRole, now_ns: u64) Error!void {
         if (self.data != null) return error.UnexpectedState;
         const listener = &self.handshake.handshake;
-        var transmit_key: ?crypto.srt_crypto.TrafficKey =
+        var transmit_key: ?rivulet_srt.crypto.TrafficKey =
             if (listener.transmitKeyMaterial()) |material|
                 try material.primaryKey()
             else
                 null;
         defer if (transmit_key) |*key| key.deinit();
-        var receive_key: ?crypto.srt_crypto.TrafficKey =
+        var receive_key: ?rivulet_srt.crypto.TrafficKey =
             if (listener.receiveKeyMaterial()) |material|
                 try material.primaryKey()
             else
@@ -539,12 +540,12 @@ test "SRT media server session activates data path and marks registry live" {
         .stream_id = "srt-camera",
     };
     const stream = try registry.createStream(.{ .key = stream_key }, 1);
-    const stream_id = try crypto.srt.formatStreamId(allocator, stream_key, .publisher);
+    const stream_id = try crypto.srt_stream_id.formatStreamId(allocator, stream_key, .publisher);
     defer allocator.free(stream_id);
-    var caller = try crypto.srt_handshake.CallerHandshake.init(.{
+    var caller = try rivulet_srt.handshake.CallerHandshake.init(.{
         .caller_socket_id = 0x1111_1111,
         .initial_sequence = 100,
-        .maximum_transmission_unit = crypto.srt.max_mtu,
+        .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
         .maximum_flow_window = 1_024,
         .stream_id = stream_id,
         .advertised_cipher = .none,
@@ -564,7 +565,7 @@ test "SRT media server session activates data path and marks registry live" {
             .local_address = .{ 0x7f00_0001, 0, 0, 0 },
             .local_port = 9710,
             .advertised_cipher = .aes_128,
-            .maximum_transmission_unit = crypto.srt.max_mtu,
+            .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
             .maximum_flow_window = 1_024,
             .cookie_secret = "srt-cookie-secret",
         },
@@ -615,7 +616,7 @@ test "SRT media server session activates data path and marks registry live" {
     );
     try std.testing.expect(confirmation == null);
 
-    const frame_wire = try crypto.srt.encodeData(allocator, .{
+    const frame_wire = try rivulet_srt.framing.encodeData(allocator, .{
         .sequence = 100,
         .position = .single,
         .ordered = true,
@@ -644,7 +645,7 @@ test "SRT media server session activates data path and marks registry live" {
         .enqueued_at_microseconds = 5,
     }, 6);
     defer allocator.free(outbound);
-    const parsed = try crypto.srt.parseExact(outbound);
+    const parsed = try rivulet_srt.framing.parseExact(outbound);
     try std.testing.expectEqual(@as(u32, 500), parsed.data.sequence);
 
     var metrics = observability.MetricRegistry.init(allocator);
@@ -719,17 +720,17 @@ test "SRT server session decrypts caller media and encrypts replies" {
         .stream_id = "srt-encrypted",
     };
     _ = try registry.createStream(.{ .key = stream_key }, 1);
-    const stream_id = try crypto.srt.formatStreamId(
+    const stream_id = try crypto.srt_stream_id.formatStreamId(
         allocator,
         stream_key,
         .publisher,
     );
     defer allocator.free(stream_id);
     var caller_random = std.Random.DefaultPrng.init(4103);
-    var caller = try crypto.srt_handshake.CallerHandshake.init(.{
+    var caller = try rivulet_srt.handshake.CallerHandshake.init(.{
         .caller_socket_id = 0x1111_1111,
         .initial_sequence = 100,
-        .maximum_transmission_unit = crypto.srt.max_mtu,
+        .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
         .maximum_flow_window = 1_024,
         .stream_id = stream_id,
         .advertised_cipher = .aes_256,
@@ -752,7 +753,7 @@ test "SRT server session decrypts caller media and encrypts replies" {
             .local_address = .{ 0x7f00_0001, 0, 0, 0 },
             .local_port = 9710,
             .advertised_cipher = .aes_256,
-            .maximum_transmission_unit = crypto.srt.max_mtu,
+            .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
             .maximum_flow_window = 1_024,
             .cookie_secret = "srt-cookie-secret",
             .passphrase = "server session secret",
@@ -813,13 +814,13 @@ test "SRT server session decrypts caller media and encrypts replies" {
     defer caller_tx.deinit();
     const plaintext = "encrypted frame";
     var ciphertext: [plaintext.len]u8 = undefined;
-    try crypto.srt_crypto.encryptPayload(
+    try rivulet_srt.crypto.encryptPayload(
         &caller_tx,
         100,
         plaintext,
         &ciphertext,
     );
-    const frame_wire = try crypto.srt.encodeData(allocator, .{
+    const frame_wire = try rivulet_srt.framing.encodeData(allocator, .{
         .sequence = 100,
         .position = .single,
         .ordered = true,
@@ -851,15 +852,15 @@ test "SRT server session decrypts caller media and encrypts replies" {
         .enqueued_at_microseconds = 5,
     }, 6);
     defer allocator.free(outbound);
-    const parsed = try crypto.srt.parseExact(outbound);
-    try std.testing.expectEqual(crypto.srt.Encryption.even, parsed.data.encryption);
+    const parsed = try rivulet_srt.framing.parseExact(outbound);
+    try std.testing.expectEqual(rivulet_srt.framing.Encryption.even, parsed.data.encryption);
     try std.testing.expect(
         !std.mem.eql(u8, "encrypted reply", parsed.data.payload),
     );
     var caller_rx = try caller.receiveKeyMaterial().?.primaryKey();
     defer caller_rx.deinit();
     var decrypted_reply: ["encrypted reply".len]u8 = undefined;
-    try crypto.srt_crypto.decryptPayload(
+    try rivulet_srt.crypto.decryptPayload(
         &caller_rx,
         parsed.data.sequence,
         parsed.data.payload,

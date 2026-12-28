@@ -4,8 +4,7 @@
 depends only on the Zig standard library and the approved `rivulet-stun`
 package. Protocol attributes live in `rivulet_turn.attributes`, stream framing
 in `rivulet_turn.framing`, client control in `rivulet_turn.client`, and server
-allocation policy in `rivulet_turn.server`; top-level re-exports preserve the
-existing client API.
+allocation policy in `rivulet_turn.server`.
 
 ## Scope
 

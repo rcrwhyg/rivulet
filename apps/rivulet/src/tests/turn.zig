@@ -2,8 +2,8 @@ const std = @import("std");
 const rivulet_config = @import("rivulet-config");
 const rivulet_net = @import("rivulet-net");
 const rivulet_server = @import("rivulet-server");
-const rivulet_crypto_transport = @import("rivulet-crypto-transport");
 const rivulet_observability = @import("rivulet-observability");
+const rivulet_stun = @import("rivulet_stun");
 const endpoints = @import("../endpoints.zig");
 const readiness = @import("../readiness.zig");
 const turn_service = @import("../services/turn.zig");
@@ -36,8 +36,8 @@ test "configured TURN runtime allocates, refreshes and publishes metrics" {
         .{server_socket.localAddress()},
     );
 
-    const stun = rivulet_crypto_transport.webrtc_stun;
-    const turn = rivulet_crypto_transport.webrtc_turn;
+    const stun = @import("rivulet_stun");
+    const turn = @import("rivulet_turn");
     var random = std.Random.DefaultPrng.init(0x5455524e);
     var runtime: TurnRuntime = undefined;
     try runtime.init(allocator, io, .{
@@ -58,11 +58,11 @@ test "configured TURN runtime allocates, refreshes and publishes metrics" {
     defer first_request.packet.release();
     const first_message = try stun.parseExact(first_request.packet.bytes());
     const first_family_attribute =
-        (try first_message.find(turn.attribute_requested_address_family)) orelse
+        (try first_message.find(turn.attributes.attribute_requested_address_family)) orelse
         return error.TestExpectedAttribute;
     try std.testing.expectEqual(
         stun.AddressFamily.ipv6,
-        try turn.parseAddressFamily(first_family_attribute.value),
+        try turn.attributes.parseAddressFamily(first_family_attribute.value),
     );
     const unauthorized = try buildTurnRuntimeTestErrorResponse(
         allocator,
@@ -80,7 +80,7 @@ test "configured TURN runtime allocates, refreshes and publishes metrics" {
     var second_request = try server_socket.receive(io, allocator, 65_535);
     defer second_request.packet.release();
     const second_message = try stun.parseExact(second_request.packet.bytes());
-    const key = turn.deriveLongTermCredentialKey("user", "realm", "pass");
+    const key = turn.attributes.deriveLongTermCredentialKey("user", "realm", "pass");
     try second_message.validateMessageIntegrity(&key);
     const relayed: stun.Endpoint = .{
         .address = .{ .ipv6 = .{
@@ -175,8 +175,8 @@ test "configured TURN runtime requests and records dual address allocation" {
         .{server_socket.localAddress()},
     );
 
-    const stun = rivulet_crypto_transport.webrtc_stun;
-    const turn = rivulet_crypto_transport.webrtc_turn;
+    const stun = @import("rivulet_stun");
+    const turn = @import("rivulet_turn");
     var random = std.Random.DefaultPrng.init(0x5455524e);
     var runtime: TurnRuntime = undefined;
     try runtime.init(allocator, io, .{
@@ -199,16 +199,16 @@ test "configured TURN runtime requests and records dual address allocation" {
     defer request.packet.release();
     const request_message = try stun.parseExact(request.packet.bytes());
     const additional_attribute = (try request_message.find(
-        turn.attribute_additional_address_family,
+        turn.attributes.attribute_additional_address_family,
     )) orelse return error.TestExpectedAttribute;
     try std.testing.expectEqual(
         stun.AddressFamily.ipv6,
-        try turn.parseAddressFamily(additional_attribute.value),
+        try turn.attributes.parseAddressFamily(additional_attribute.value),
     );
     try std.testing.expect(
-        !(try request_message.has(turn.attribute_requested_address_family)),
+        !(try request_message.has(turn.attributes.attribute_requested_address_family)),
     );
-    const key = turn.deriveLongTermCredentialKey("user", "realm", "pass");
+    const key = turn.attributes.deriveLongTermCredentialKey("user", "realm", "pass");
     try request_message.validateMessageIntegrity(&key);
 
     const ipv4_relayed: stun.Endpoint = .{
@@ -547,14 +547,14 @@ test "configured TURN server runtime allocates relays and publishes metrics" {
 
 fn buildTurnRuntimeTestErrorResponse(
     allocator: std.mem.Allocator,
-    transaction_id: [rivulet_crypto_transport.webrtc_stun.transaction_id_length]u8,
-    method: rivulet_crypto_transport.webrtc_stun.Method,
+    transaction_id: [rivulet_stun.transaction_id_length]u8,
+    method: rivulet_stun.Method,
     code: u16,
     reason: []const u8,
     realm: ?[]const u8,
     nonce: ?[]const u8,
 ) ![]u8 {
-    const stun = rivulet_crypto_transport.webrtc_stun;
+    const stun = @import("rivulet_stun");
     var builder = try stun.Builder.init(
         allocator,
         .error_response,
@@ -571,13 +571,13 @@ fn buildTurnRuntimeTestErrorResponse(
 
 fn buildTurnRuntimeTestAllocateSuccess(
     allocator: std.mem.Allocator,
-    transaction_id: [rivulet_crypto_transport.webrtc_stun.transaction_id_length]u8,
+    transaction_id: [rivulet_stun.transaction_id_length]u8,
     key: []const u8,
-    relayed: rivulet_crypto_transport.webrtc_stun.Endpoint,
+    relayed: rivulet_stun.Endpoint,
     lifetime: u32,
 ) ![]u8 {
-    const stun = rivulet_crypto_transport.webrtc_stun;
-    const turn = rivulet_crypto_transport.webrtc_turn;
+    const stun = @import("rivulet_stun");
+    const turn = @import("rivulet_turn");
     var builder = try stun.Builder.init(
         allocator,
         .success_response,
@@ -585,9 +585,9 @@ fn buildTurnRuntimeTestAllocateSuccess(
         transaction_id,
     );
     defer builder.deinit();
-    try builder.addXorAddress(turn.attribute_xor_relayed_address, relayed);
-    const lifetime_value = turn.encodeLifetime(lifetime);
-    try builder.addAttribute(turn.attribute_lifetime, &lifetime_value);
+    try builder.addXorAddress(turn.attributes.attribute_xor_relayed_address, relayed);
+    const lifetime_value = turn.attributes.encodeLifetime(lifetime);
+    try builder.addAttribute(turn.attributes.attribute_lifetime, &lifetime_value);
     try builder.addMessageIntegrity(key);
     try builder.addFingerprint();
     return builder.finish();
@@ -595,14 +595,14 @@ fn buildTurnRuntimeTestAllocateSuccess(
 
 fn buildTurnRuntimeTestDualAllocateSuccess(
     allocator: std.mem.Allocator,
-    transaction_id: [rivulet_crypto_transport.webrtc_stun.transaction_id_length]u8,
+    transaction_id: [rivulet_stun.transaction_id_length]u8,
     key: []const u8,
-    ipv4_relayed: rivulet_crypto_transport.webrtc_stun.Endpoint,
-    ipv6_relayed: rivulet_crypto_transport.webrtc_stun.Endpoint,
+    ipv4_relayed: rivulet_stun.Endpoint,
+    ipv6_relayed: rivulet_stun.Endpoint,
     lifetime: u32,
 ) ![]u8 {
-    const stun = rivulet_crypto_transport.webrtc_stun;
-    const turn = rivulet_crypto_transport.webrtc_turn;
+    const stun = @import("rivulet_stun");
+    const turn = @import("rivulet_turn");
     var builder = try stun.Builder.init(
         allocator,
         .success_response,
@@ -610,10 +610,10 @@ fn buildTurnRuntimeTestDualAllocateSuccess(
         transaction_id,
     );
     defer builder.deinit();
-    try builder.addXorAddress(turn.attribute_xor_relayed_address, ipv4_relayed);
-    try builder.addXorAddress(turn.attribute_xor_relayed_address, ipv6_relayed);
-    const lifetime_value = turn.encodeLifetime(lifetime);
-    try builder.addAttribute(turn.attribute_lifetime, &lifetime_value);
+    try builder.addXorAddress(turn.attributes.attribute_xor_relayed_address, ipv4_relayed);
+    try builder.addXorAddress(turn.attributes.attribute_xor_relayed_address, ipv6_relayed);
+    const lifetime_value = turn.attributes.encodeLifetime(lifetime);
+    try builder.addAttribute(turn.attributes.attribute_lifetime, &lifetime_value);
     try builder.addMessageIntegrity(key);
     try builder.addFingerprint();
     return builder.finish();
@@ -621,12 +621,12 @@ fn buildTurnRuntimeTestDualAllocateSuccess(
 
 fn buildTurnRuntimeTestRefreshSuccess(
     allocator: std.mem.Allocator,
-    transaction_id: [rivulet_crypto_transport.webrtc_stun.transaction_id_length]u8,
+    transaction_id: [rivulet_stun.transaction_id_length]u8,
     key: []const u8,
     lifetime: u32,
 ) ![]u8 {
-    const stun = rivulet_crypto_transport.webrtc_stun;
-    const turn = rivulet_crypto_transport.webrtc_turn;
+    const stun = @import("rivulet_stun");
+    const turn = @import("rivulet_turn");
     var builder = try stun.Builder.init(
         allocator,
         .success_response,
@@ -634,8 +634,8 @@ fn buildTurnRuntimeTestRefreshSuccess(
         transaction_id,
     );
     defer builder.deinit();
-    const lifetime_value = turn.encodeLifetime(lifetime);
-    try builder.addAttribute(turn.attribute_lifetime, &lifetime_value);
+    const lifetime_value = turn.attributes.encodeLifetime(lifetime);
+    try builder.addAttribute(turn.attributes.attribute_lifetime, &lifetime_value);
     try builder.addMessageIntegrity(key);
     try builder.addFingerprint();
     return builder.finish();

@@ -2,7 +2,6 @@ const std = @import("std");
 const core = @import("rivulet-core");
 const media = @import("rivulet-media");
 const net = @import("rivulet-net");
-const protocols = @import("rivulet-protocols");
 const h264_pkg = @import("rivulet_rtp_h264");
 const rtp_pkg = @import("rivulet_rtp");
 const feedback = rtp_pkg.rtcp.feedback;
@@ -10,8 +9,8 @@ const rtx_mod = rtp_pkg.rtx;
 const extension_map = rtp_pkg.extension_map;
 const rtp_extensions = rtp_pkg.header_extensions;
 const twcc_mod = rtp_pkg.rtcp.twcc;
-const rtp = protocols.rtsp.rtp;
-const rtcp = protocols.rtsp.rtcp;
+const rtp = rtp_pkg;
+const rtcp = rtp_pkg.rtcp;
 
 /// A direct RTP/RTCP datagram core for WebRTC media. DTLS/SRTP decryption is a
 /// future layer; today the caller supplies already-decrypted RTP datagrams.

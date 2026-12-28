@@ -9,6 +9,7 @@ const peer_mod = @import("srt_udp_peer.zig");
 const session_mod = @import("srt_media_session.zig");
 const subscriber_mod = @import("srt_subscriber.zig");
 const pipelines_mod = @import("srt_stream_pipelines.zig");
+const rivulet_srt = @import("rivulet_srt");
 
 pub const Address = net.Address;
 pub const DispatchOutcome = peer_mod.DispatchOutcome;
@@ -96,7 +97,7 @@ pub const Options = struct {
         {
             return error.InvalidArgument;
         }
-        if (self.maximum_subscriber_bytes_per_poll < crypto.srt.max_mtu or
+        if (self.maximum_subscriber_bytes_per_poll < rivulet_srt.framing.max_mtu or
             self.maximum_subscriber_bytes_per_poll > 64 * 1024 * 1024)
         {
             return error.InvalidArgument;
@@ -106,12 +107,12 @@ pub const Options = struct {
         {
             return error.InvalidArgument;
         }
-        if (self.maximum_total_subscriber_bytes_per_poll < crypto.srt.max_mtu or
+        if (self.maximum_total_subscriber_bytes_per_poll < rivulet_srt.framing.max_mtu or
             self.maximum_total_subscriber_bytes_per_poll > 64 * 1024 * 1024)
         {
             return error.InvalidArgument;
         }
-        if (self.maximum_retransmission_bytes_per_poll < crypto.srt.max_mtu or
+        if (self.maximum_retransmission_bytes_per_poll < rivulet_srt.framing.max_mtu or
             self.maximum_retransmission_bytes_per_poll > 64 * 1024 * 1024)
         {
             return error.InvalidArgument;
@@ -141,7 +142,7 @@ pub const SrtUdpListener = struct {
     producer: *media.Pipeline,
     stream_pipelines: pipelines_mod.SrtStreamPipelines,
     protocol_metrics: metrics_source.ProtocolMetricsRegistry,
-    listener_config: crypto.srt_handshake.ListenerConfig,
+    listener_config: rivulet_srt.handshake.ListenerConfig,
     media_options: session_mod.MediaOptions,
     maximum_sessions: usize,
     maximum_subscriber_frames: usize,
@@ -183,7 +184,7 @@ pub const SrtUdpListener = struct {
         socket: net.UdpSession,
         registry: *registry_mod.Registry,
         producer: *media.Pipeline,
-        listener_config: crypto.srt_handshake.ListenerConfig,
+        listener_config: rivulet_srt.handshake.ListenerConfig,
         media_options: session_mod.MediaOptions,
         options: Options,
     ) error{InvalidArgument}!SrtUdpListener {
@@ -892,25 +893,25 @@ test "SRT UDP listener isolates streams and expires idle sessions" {
     };
     _ = try registry.createStream(.{ .key = first_stream_key }, 1);
     _ = try registry.createStream(.{ .key = second_stream_key }, 1);
-    const first_publisher_stream_id = try crypto.srt.formatStreamId(
+    const first_publisher_stream_id = try crypto.srt_stream_id.formatStreamId(
         allocator,
         first_stream_key,
         .publisher,
     );
     defer allocator.free(first_publisher_stream_id);
-    const first_subscriber_stream_id = try crypto.srt.formatStreamId(
+    const first_subscriber_stream_id = try crypto.srt_stream_id.formatStreamId(
         allocator,
         first_stream_key,
         .subscriber,
     );
     defer allocator.free(first_subscriber_stream_id);
-    const second_publisher_stream_id = try crypto.srt.formatStreamId(
+    const second_publisher_stream_id = try crypto.srt_stream_id.formatStreamId(
         allocator,
         second_stream_key,
         .publisher,
     );
     defer allocator.free(second_publisher_stream_id);
-    const second_subscriber_stream_id = try crypto.srt.formatStreamId(
+    const second_subscriber_stream_id = try crypto.srt_stream_id.formatStreamId(
         allocator,
         second_stream_key,
         .subscriber,
@@ -937,7 +938,7 @@ test "SRT UDP listener isolates streams and expires idle sessions" {
             .local_address = server_words,
             .local_port = server_address.getPort(),
             .advertised_cipher = .none,
-            .maximum_transmission_unit = crypto.srt.max_mtu,
+            .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
             .maximum_flow_window = 1_024,
             .cookie_secret = "multi-stream-cookie-secret",
         },
@@ -1217,13 +1218,13 @@ test "SRT UDP listener tears down peers on shutdown and peer error" {
         .stream_id = "peer-close",
     };
     const stream = try registry.createStream(.{ .key = stream_key }, 1);
-    const publisher_stream_id = try crypto.srt.formatStreamId(
+    const publisher_stream_id = try crypto.srt_stream_id.formatStreamId(
         allocator,
         stream_key,
         .publisher,
     );
     defer allocator.free(publisher_stream_id);
-    const subscriber_stream_id = try crypto.srt.formatStreamId(
+    const subscriber_stream_id = try crypto.srt_stream_id.formatStreamId(
         allocator,
         stream_key,
         .subscriber,
@@ -1250,7 +1251,7 @@ test "SRT UDP listener tears down peers on shutdown and peer error" {
             .local_address = server_words,
             .local_port = server_address.getPort(),
             .advertised_cipher = .none,
-            .maximum_transmission_unit = crypto.srt.max_mtu,
+            .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
             .maximum_flow_window = 1_024,
             .cookie_secret = "peer-close-cookie-secret",
         },
@@ -1507,13 +1508,13 @@ test "SRT UDP listener budgets and rotates timer retransmissions" {
         .stream_id = "bounded-retransmit",
     };
     _ = try registry.createStream(.{ .key = stream_key }, 1);
-    const publisher_stream_id = try crypto.srt.formatStreamId(
+    const publisher_stream_id = try crypto.srt_stream_id.formatStreamId(
         allocator,
         stream_key,
         .publisher,
     );
     defer allocator.free(publisher_stream_id);
-    const subscriber_stream_id = try crypto.srt.formatStreamId(
+    const subscriber_stream_id = try crypto.srt_stream_id.formatStreamId(
         allocator,
         stream_key,
         .subscriber,
@@ -1540,7 +1541,7 @@ test "SRT UDP listener budgets and rotates timer retransmissions" {
             .local_address = server_words,
             .local_port = server_address.getPort(),
             .advertised_cipher = .none,
-            .maximum_transmission_unit = crypto.srt.max_mtu,
+            .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
             .maximum_flow_window = 1_024,
             .cookie_secret = "timer-budget-cookie-secret",
         },
@@ -1688,7 +1689,7 @@ test "SRT UDP listener does not refresh idle activity for ignored controls" {
         .stream_id = "ignored-control",
     };
     _ = try registry.createStream(.{ .key = stream_key }, 1);
-    const publisher_stream_id = try crypto.srt.formatStreamId(
+    const publisher_stream_id = try crypto.srt_stream_id.formatStreamId(
         allocator,
         stream_key,
         .publisher,
@@ -1715,7 +1716,7 @@ test "SRT UDP listener does not refresh idle activity for ignored controls" {
             .local_address = server_words,
             .local_port = server_address.getPort(),
             .advertised_cipher = .none,
-            .maximum_transmission_unit = crypto.srt.max_mtu,
+            .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
             .maximum_flow_window = 1_024,
             .cookie_secret = "ignored-control-cookie-secret",
         },
@@ -1849,7 +1850,7 @@ test "SRT UDP listener closes registry session after post-admission failure" {
         .stream_id = "post-admission-failure",
     };
     _ = try registry.createStream(.{ .key = stream_key }, 1);
-    const publisher_stream_id = try crypto.srt.formatStreamId(
+    const publisher_stream_id = try crypto.srt_stream_id.formatStreamId(
         allocator,
         stream_key,
         .publisher,
@@ -1876,7 +1877,7 @@ test "SRT UDP listener closes registry session after post-admission failure" {
             .local_address = server_words,
             .local_port = server_address.getPort(),
             .advertised_cipher = .none,
-            .maximum_transmission_unit = crypto.srt.max_mtu,
+            .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
             .maximum_flow_window = 1_024,
             .cookie_secret = "post-admission-failure-secret",
         },
@@ -1978,13 +1979,13 @@ test "SRT UDP listener rotates subscribers under a shared packet budget" {
         .stream_id = "shared-subscriber-budget",
     };
     const stream = try registry.createStream(.{ .key = stream_key }, 1);
-    const publisher_stream_id = try crypto.srt.formatStreamId(
+    const publisher_stream_id = try crypto.srt_stream_id.formatStreamId(
         allocator,
         stream_key,
         .publisher,
     );
     defer allocator.free(publisher_stream_id);
-    const subscriber_stream_id = try crypto.srt.formatStreamId(
+    const subscriber_stream_id = try crypto.srt_stream_id.formatStreamId(
         allocator,
         stream_key,
         .subscriber,
@@ -2011,7 +2012,7 @@ test "SRT UDP listener rotates subscribers under a shared packet budget" {
             .local_address = server_words,
             .local_port = server_address.getPort(),
             .advertised_cipher = .none,
-            .maximum_transmission_unit = crypto.srt.max_mtu,
+            .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
             .maximum_flow_window = 1_024,
             .cookie_secret = "shared-subscriber-budget-secret",
         },
@@ -2181,7 +2182,7 @@ test "SRT UDP listener sends shutdown during graceful close" {
         .stream_id = "graceful-close",
     };
     _ = try registry.createStream(.{ .key = stream_key }, 1);
-    const publisher_stream_id = try crypto.srt.formatStreamId(
+    const publisher_stream_id = try crypto.srt_stream_id.formatStreamId(
         allocator,
         stream_key,
         .publisher,
@@ -2208,7 +2209,7 @@ test "SRT UDP listener sends shutdown during graceful close" {
             .local_address = server_words,
             .local_port = server_address.getPort(),
             .advertised_cipher = .none,
-            .maximum_transmission_unit = crypto.srt.max_mtu,
+            .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
             .maximum_flow_window = 1_024,
             .cookie_secret = "graceful-close-cookie-secret",
         },
@@ -2258,9 +2259,9 @@ test "SRT UDP listener sends shutdown during graceful close" {
     try std.testing.expectEqual(@as(usize, 1), outcome.shutdowns_sent);
     var shutdown_packet = try client.receive(io, allocator, 65_535);
     defer shutdown_packet.packet.release();
-    const parsed = try crypto.srt.parseExact(shutdown_packet.packet.bytes());
+    const parsed = try rivulet_srt.framing.parseExact(shutdown_packet.packet.bytes());
     try std.testing.expect(parsed == .control);
-    try std.testing.expectEqual(crypto.srt.ControlType.shutdown, parsed.control.control_type);
+    try std.testing.expectEqual(rivulet_srt.framing.ControlType.shutdown, parsed.control.control_type);
     try std.testing.expectEqual(@as(usize, 0), listener.sessionCount());
     try std.testing.expectEqual(@as(usize, 0), registry.sessionCount());
     try std.testing.expectEqual(
@@ -2278,7 +2279,7 @@ fn expectSubscriberPayload(
 ) !void {
     var subscriber_frame = try client.receive(io, allocator, 65_535);
     defer subscriber_frame.packet.release();
-    const parsed_frame = try crypto.srt.parseExact(subscriber_frame.packet.bytes());
+    const parsed_frame = try rivulet_srt.framing.parseExact(subscriber_frame.packet.bytes());
     try std.testing.expect(parsed_frame == .data);
     try std.testing.expectEqual(expected_sequence, parsed_frame.data.sequence);
     try std.testing.expectEqualStrings(expected_payload, parsed_frame.data.payload);
@@ -2296,10 +2297,10 @@ fn expectRejectedHandshake(
     initial_sequence: u32,
     now: u64,
 ) !void {
-    var caller = try crypto.srt_handshake.CallerHandshake.init(.{
+    var caller = try rivulet_srt.handshake.CallerHandshake.init(.{
         .caller_socket_id = caller_socket_id,
         .initial_sequence = initial_sequence,
-        .maximum_transmission_unit = crypto.srt.max_mtu,
+        .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
         .maximum_flow_window = 1_024,
         .stream_id = stream_id,
         .advertised_cipher = .none,
@@ -2339,7 +2340,7 @@ fn expectRejectedHandshake(
         )) == null,
     );
     try std.testing.expectEqual(
-        crypto.srt_handshake.CallerState.rejected,
+        rivulet_srt.handshake.CallerState.rejected,
         caller.state,
     );
 }
@@ -2355,11 +2356,11 @@ fn completeHandshake(
     caller_socket_id: u32,
     initial_sequence: u32,
     now: u64,
-) !crypto.srt_handshake.CallerHandshake {
-    var caller = try crypto.srt_handshake.CallerHandshake.init(.{
+) !rivulet_srt.handshake.CallerHandshake {
+    var caller = try rivulet_srt.handshake.CallerHandshake.init(.{
         .caller_socket_id = caller_socket_id,
         .initial_sequence = initial_sequence,
-        .maximum_transmission_unit = crypto.srt.max_mtu,
+        .maximum_transmission_unit = rivulet_srt.framing.max_mtu,
         .maximum_flow_window = 1_024,
         .stream_id = stream_id,
         .advertised_cipher = .none,
@@ -2412,7 +2413,7 @@ fn sendMedia(
     message_number: u32,
     payload: []const u8,
 ) !void {
-    const wire = try crypto.srt.encodeData(allocator, .{
+    const wire = try rivulet_srt.framing.encodeData(allocator, .{
         .sequence = sequence,
         .position = .single,
         .ordered = true,
@@ -2433,11 +2434,11 @@ fn sendControl(
     client: *net.UdpSession,
     destination: Address,
     destination_socket_id: u32,
-    control_type: crypto.srt.ControlType,
+    control_type: rivulet_srt.framing.ControlType,
     type_specific_info: u32,
     timestamp_microseconds: u32,
 ) !void {
-    const wire = try crypto.srt.encodeControl(allocator, .{
+    const wire = try rivulet_srt.framing.encodeControl(allocator, .{
         .control_type = control_type,
         .subtype = 0,
         .type_specific_info = type_specific_info,

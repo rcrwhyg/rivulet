@@ -1,8 +1,7 @@
 const std = @import("std");
 const net = @import("rivulet-net");
-const crypto = @import("rivulet-crypto-transport");
-const stun = crypto.webrtc_stun;
-const turn = crypto.webrtc_turn;
+const stun = @import("rivulet_stun");
+const turn = @import("rivulet_turn");
 
 pub const Address = net.Address;
 
@@ -72,7 +71,7 @@ pub const ReceivedData = struct {
     peer: stun.Endpoint,
     channel: ?u16,
     payload: []u8,
-    icmp: ?turn.Icmp = null,
+    icmp: ?turn.attributes.Icmp = null,
 
     pub fn deinit(self: *ReceivedData, allocator: std.mem.Allocator) void {
         allocator.free(self.payload);
@@ -109,7 +108,7 @@ pub const TurnUdpClient = struct {
     io: std.Io,
     socket: net.UdpSession,
     random: std.Random,
-    turn: turn.TurnClient,
+    turn: turn.client.TurnClient,
     server_address: Address,
     options: Options = .{},
     pending: std.ArrayListUnmanaged(PendingRequest) = .empty,
@@ -131,7 +130,7 @@ pub const TurnUdpClient = struct {
         io: std.Io,
         socket: net.UdpSession,
         random: std.Random,
-        config: turn.Config,
+        config: turn.client.Config,
     ) !TurnUdpClient {
         return initWithOptions(allocator, io, socket, random, config, .{});
     }
@@ -141,12 +140,12 @@ pub const TurnUdpClient = struct {
         io: std.Io,
         socket: net.UdpSession,
         random: std.Random,
-        config: turn.Config,
+        config: turn.client.Config,
         options: Options,
     ) !TurnUdpClient {
         try options.validate();
         const server_address = addressFromEndpoint(config.server);
-        var turn_client = try turn.TurnClient.init(allocator, config);
+        var turn_client = try turn.client.TurnClient.init(allocator, config);
         errdefer turn_client.deinit();
         return .{
             .allocator = allocator,
@@ -181,7 +180,7 @@ pub const TurnUdpClient = struct {
         return self.socket.socket.handle;
     }
 
-    pub fn turnClientConst(self: *const TurnUdpClient) *const turn.TurnClient {
+    pub fn turnClientConst(self: *const TurnUdpClient) *const turn.client.TurnClient {
         return &self.turn;
     }
 
@@ -613,7 +612,7 @@ pub const TurnUdpClient = struct {
         peer: stun.Endpoint,
         channel: ?u16,
         payload: []const u8,
-        icmp: ?turn.Icmp,
+        icmp: ?turn.attributes.Icmp,
     ) !DispatchOutcome {
         if (self.inbox.items.len >= self.options.max_inbox_messages) {
             self.inbox_dropped += 1;
@@ -767,9 +766,9 @@ fn buildAllocateSuccess(
         transaction_id,
     );
     defer builder.deinit();
-    try builder.addXorAddress(turn.attribute_xor_relayed_address, relayed);
-    const lifetime_value = turn.encodeLifetime(lifetime);
-    try builder.addAttribute(turn.attribute_lifetime, &lifetime_value);
+    try builder.addXorAddress(turn.attributes.attribute_xor_relayed_address, relayed);
+    const lifetime_value = turn.attributes.encodeLifetime(lifetime);
+    try builder.addAttribute(turn.attributes.attribute_lifetime, &lifetime_value);
     try builder.addMessageIntegrity(key);
     try builder.addFingerprint();
     return builder.finish();
@@ -788,8 +787,8 @@ fn buildRefreshSuccess(
         transaction_id,
     );
     defer builder.deinit();
-    const lifetime_value = turn.encodeLifetime(lifetime);
-    try builder.addAttribute(turn.attribute_lifetime, &lifetime_value);
+    const lifetime_value = turn.attributes.encodeLifetime(lifetime);
+    try builder.addAttribute(turn.attributes.attribute_lifetime, &lifetime_value);
     try builder.addMessageIntegrity(key);
     try builder.addFingerprint();
     return builder.finish();
@@ -827,8 +826,8 @@ fn buildDataIndication(
         transaction_id,
     );
     defer builder.deinit();
-    try builder.addXorAddress(turn.attribute_xor_peer_address, peer);
-    try builder.addAttribute(turn.attribute_data, data);
+    try builder.addXorAddress(turn.attributes.attribute_xor_peer_address, peer);
+    try builder.addAttribute(turn.attributes.attribute_data, data);
     try builder.addMessageIntegrity(key);
     try builder.addFingerprint();
     return builder.finish();
@@ -876,7 +875,7 @@ test "TURN UDP client authenticates, retransmits and relays over loopback UDP" {
     );
     defer adapter.deinit();
 
-    const key = turn.deriveLongTermCredentialKey("user", "realm", "pass");
+    const key = turn.attributes.deriveLongTermCredentialKey("user", "realm", "pass");
     const peer = testEndpoint(50_000);
     const peer2: stun.Endpoint = .{
         .address = .{ .ipv4 = .{ 192, 0, 2, 11 } },
@@ -1028,8 +1027,8 @@ test "TURN UDP client authenticates, retransmits and relays over loopback UDP" {
     try channel_message.validateMessageIntegrity(&key);
     try std.testing.expectEqual(
         @as(u16, 0x4001),
-        try turn.parseChannelNumber(
-            (try channel_message.find(turn.attribute_channel_number)).?.value,
+        try turn.attributes.parseChannelNumber(
+            (try channel_message.find(turn.attributes.attribute_channel_number)).?.value,
         ),
     );
     const channel_success = try buildSimpleSuccess(
@@ -1053,7 +1052,7 @@ test "TURN UDP client authenticates, retransmits and relays over loopback UDP" {
     try std.testing.expectEqual(stun.Method.send, send_message.method);
     try std.testing.expectEqualStrings(
         "hello relay",
-        (try send_message.find(turn.attribute_data)).?.value,
+        (try send_message.find(turn.attributes.attribute_data)).?.value,
     );
     const data_indication = try buildDataIndication(
         allocator,
@@ -1082,9 +1081,9 @@ test "TURN UDP client authenticates, retransmits and relays over loopback UDP" {
         testTransaction(78),
     );
     defer icmp_builder.deinit();
-    try icmp_builder.addXorAddress(turn.attribute_xor_peer_address, peer);
-    const icmp_value = turn.encodeIcmp(3, 4, .{ 0, 0, 5, 0 });
-    try icmp_builder.addAttribute(turn.attribute_icmp, &icmp_value);
+    try icmp_builder.addXorAddress(turn.attributes.attribute_xor_peer_address, peer);
+    const icmp_value = turn.attributes.encodeIcmp(3, 4, .{ 0, 0, 5, 0 });
+    try icmp_builder.addAttribute(turn.attributes.attribute_icmp, &icmp_value);
     try icmp_builder.addMessageIntegrity(&key);
     try icmp_builder.addFingerprint();
     const icmp_indication = try icmp_builder.finish();
@@ -1111,13 +1110,13 @@ test "TURN UDP client authenticates, retransmits and relays over loopback UDP" {
     try adapter.sendChannelData(1_700_000, 0x4001, "media out");
     var outgoing_channel_data = try server_socket.receive(io, allocator, 65_535);
     defer outgoing_channel_data.packet.release();
-    const parsed_outgoing = try turn.parseChannelDataExact(
+    const parsed_outgoing = try turn.framing.parseChannelDataExact(
         outgoing_channel_data.packet.bytes(),
     );
     try std.testing.expectEqual(@as(u16, 0x4001), parsed_outgoing.channel);
     try std.testing.expectEqualStrings("media out", parsed_outgoing.data);
 
-    const incoming_channel_data = try turn.encodeChannelData(
+    const incoming_channel_data = try turn.framing.encodeChannelData(
         allocator,
         0x4001,
         "media in",

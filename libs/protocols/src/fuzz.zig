@@ -1,5 +1,7 @@
 const std = @import("std");
-const protocols = @import("root.zig");
+const rtmp = @import("rivulet_rtmp");
+const rtp = @import("rivulet_rtp");
+const rtsp = @import("rivulet_rtsp");
 
 /// Deterministic malformed-input corpus.
 ///
@@ -14,16 +16,23 @@ fn mutations(allocator: std.mem.Allocator, input: []const u8, maximum: usize) st
         for (outputs.items) |item| allocator.free(item);
         outputs.deinit(allocator);
     }
-    try outputs.append(allocator, &.{});
-    try outputs.append(allocator, input[0..@min(input.len, 1)]);
-    try outputs.append(allocator, input[0..@min(input.len, input.len / 2)]);
-    try outputs.append(allocator, input);
+    try outputs.append(allocator, try allocator.dupe(u8, &.{}));
+    try outputs.append(
+        allocator,
+        try allocator.dupe(u8, input[0..@min(input.len, 1)]),
+    );
+    try outputs.append(
+        allocator,
+        try allocator.dupe(u8, input[0..@min(input.len, input.len / 2)]),
+    );
+    try outputs.append(allocator, try allocator.dupe(u8, input));
 
-    var random = std.Random.DefaultPrng.init(seed);
+    var prng = std.Random.DefaultPrng.init(seed);
+    const random = prng.random();
     var index: usize = 0;
     while (index < maximum) : (index += 1) {
         const copy = try allocator.dupe(u8, input);
-        const kind = random.uintLessThan(u3, 8);
+        const kind = random.uintLessThan(u4, 8);
         if (copy.len == 0) {
             outputs.append(allocator, copy) catch {
                 allocator.free(copy);
@@ -37,8 +46,8 @@ fn mutations(allocator: std.mem.Allocator, input: []const u8, maximum: usize) st
             1 => copy[position] = 0,
             2 => copy[position] = 0xff,
             3 => {
-                const shift = random.uintLessThan(u3, 8);
-                copy[position] <<= shift;
+                const shift = random.uintLessThan(u4, 8);
+                copy[position] <<= @intCast(shift);
             },
             4 => {
                 const other = random.uintLessThan(usize, copy.len);
@@ -68,7 +77,7 @@ test "AMF0 rejects deterministic malformed payloads without leaking" {
     const corpus = try mutations(allocator, input, 32);
     defer freeMutations(allocator, corpus);
     for (corpus) |payload| {
-        if (protocols.rtmp.decodeAmf(allocator, payload)) |parsed| {
+        if (rtmp.amf0.decodeAll(allocator, payload)) |parsed| {
             var owned = parsed;
             owned.deinit();
         } else |_| {}
@@ -83,9 +92,9 @@ test "RTMP chunk decoder rejects and remains deinitializable" {
     const corpus = try mutations(allocator, input, 32);
     defer freeMutations(allocator, corpus);
     for (corpus) |payload| {
-        if (protocols.rtmp.ChunkDecoder.init(allocator, 128, 256, 8)) |unowned| {
+        if (rtmp.chunk.ChunkDecoder.init(allocator, 128, 256, 8)) |unowned| {
             var decoder = unowned;
-            var messages: std.ArrayListUnmanaged(protocols.rtmp.OwnedMessage) = .empty;
+            var messages: std.ArrayListUnmanaged(rtmp.chunk.OwnedMessage) = .empty;
             _ = decoder.feed(payload, &messages) catch {};
             for (messages.items) |*message| message.deinit(allocator);
             messages.deinit(allocator);
@@ -103,7 +112,7 @@ test "RTP parser rejects deterministic malformed datagrams" {
     const corpus = try mutations(allocator, input, 32);
     defer freeMutations(allocator, corpus);
     for (corpus) |payload| {
-        if (protocols.rtsp.rtp.parse(payload)) |packet| {
+        if (rtp.parse(payload)) |packet| {
             std.debug.assert(packet.payload.len <= payload.len);
         } else |_| {}
     }
@@ -117,9 +126,9 @@ test "RTCP parser rejects deterministic malformed compounds" {
     const corpus = try mutations(allocator, input, 32);
     defer freeMutations(allocator, corpus);
     for (corpus) |payload| {
-        if (protocols.rtsp.rtcp.parseCompound(allocator, payload)) |compound| {
+        if (rtp.rtcp.parseCompound(allocator, payload)) |compound| {
             var owned = compound;
-            owned.deinit();
+            owned.deinit(allocator);
         } else |_| {}
     }
 }
@@ -130,13 +139,13 @@ test "interleaved framer rejects malformed markers and oversized frames" {
     const corpus = try mutations(allocator, input, 32);
     defer freeMutations(allocator, corpus);
     for (corpus) |payload| {
-        if (protocols.rtsp.interleaved.Framer.init(allocator, 16)) |unowned| {
-            var framer = unowned;
-            var frames: std.ArrayListUnmanaged(protocols.rtsp.interleaved.Frame) = .empty;
-            _ = framer.feed(payload, &frames) catch {};
+        var framer = rtsp.interleaved.Framer.init(allocator, 16);
+        defer framer.deinit();
+        var frames: std.ArrayListUnmanaged(rtsp.interleaved.Frame) = .empty;
+        defer {
             for (frames.items) |*frame| frame.deinit(allocator);
             frames.deinit(allocator);
-            framer.deinit();
-        } else |_| {}
+        }
+        _ = framer.feed(payload, &frames) catch {};
     }
 }

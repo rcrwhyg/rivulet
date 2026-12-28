@@ -3,9 +3,12 @@ const core = @import("rivulet-core");
 const media = @import("rivulet-media");
 const net = @import("rivulet-net");
 const crypto = @import("rivulet-crypto-transport");
+const stun = @import("rivulet_stun");
 const session_mod = @import("webrtc_session.zig");
 const peer_mod = @import("webrtc_udp_peer.zig");
 const metrics_source = @import("metrics_source.zig");
+const rivulet_sdp = @import("rivulet_sdp");
+const rivulet_dtls = @import("rivulet_dtls");
 
 pub const Address = net.Address;
 pub const DispatchOutcome = peer_mod.DispatchOutcome;
@@ -809,13 +812,13 @@ pub const WebRtcUdpListener = struct {
         input: []const u8,
     ) ?*session_mod.WebRtcRegistrySession {
         if (self.pending_sessions.items.len == 0) return null;
-        if (input.len < crypto.webrtc_stun.header_length) return null;
+        if (input.len < stun.header_length) return null;
         if (std.mem.readInt(u32, input[4..8], .big) !=
-            crypto.webrtc_stun.magic_cookie) return null;
-        const message = crypto.webrtc_stun.parseExact(input) catch return null;
+            stun.magic_cookie) return null;
+        const message = stun.parseExact(input) catch return null;
         if (message.class != .request or message.method != .binding) return null;
         const username = (message.find(
-            crypto.webrtc_stun.attribute_username,
+            stun.attribute_username,
         ) catch return null) orelse return null;
         const colon = std.mem.indexOfScalar(u8, username.value, ':') orelse
             return null;
@@ -968,8 +971,8 @@ fn decodeTestFixed(comptime length: usize, hex: []const u8) ![length]u8 {
     return buffer;
 }
 
-fn testTransaction(value: u8) [crypto.webrtc_stun.transaction_id_length]u8 {
-    var transaction: [crypto.webrtc_stun.transaction_id_length]u8 = @splat(value);
+fn testTransaction(value: u8) [stun.transaction_id_length]u8 {
+    var transaction: [stun.transaction_id_length]u8 = @splat(value);
     transaction[0] = value;
     transaction[transaction.len - 1] = value +% 1;
     return transaction;
@@ -977,7 +980,7 @@ fn testTransaction(value: u8) [crypto.webrtc_stun.transaction_id_length]u8 {
 
 fn buildOfferSdp(
     allocator: std.mem.Allocator,
-    fp: crypto.webrtc_sdp.Fingerprint,
+    fp: rivulet_sdp.Fingerprint,
     ufrag: []const u8,
     password: []const u8,
 ) ![]u8 {
@@ -1015,14 +1018,14 @@ fn buildBindingRequest(
         "{s}:{s}",
         .{ local_ufrag, remote_ufrag },
     );
-    var builder = try crypto.webrtc_stun.Builder.init(
+    var builder = try stun.Builder.init(
         allocator,
         .request,
         .binding,
         testTransaction(transaction_value),
     );
     defer builder.deinit();
-    try builder.addText(crypto.webrtc_stun.attribute_username, username);
+    try builder.addText(stun.attribute_username, username);
     var priority: [4]u8 = undefined;
     std.mem.writeInt(
         u32,
@@ -1030,7 +1033,7 @@ fn buildBindingRequest(
         1_000_000 + @as(u32, transaction_value),
         .big,
     );
-    try builder.addAttribute(crypto.webrtc_stun.attribute_priority, &priority);
+    try builder.addAttribute(stun.attribute_priority, &priority);
     var tie_breaker: [8]u8 = undefined;
     std.mem.writeInt(
         u64,
@@ -1039,10 +1042,10 @@ fn buildBindingRequest(
         .big,
     );
     try builder.addAttribute(
-        crypto.webrtc_stun.attribute_ice_controlling,
+        stun.attribute_ice_controlling,
         &tie_breaker,
     );
-    try builder.addAttribute(crypto.webrtc_stun.attribute_use_candidate, &.{});
+    try builder.addAttribute(stun.attribute_use_candidate, &.{});
     try builder.addMessageIntegrity(local_password);
     try builder.addFingerprint();
     return builder.finish();
@@ -1054,7 +1057,7 @@ const TestFactory = struct {
     pipelines: [2]*media.Pipeline,
     tracks: []const media.Track,
     bindings: []const crypto.webrtc_rtp.Binding,
-    fingerprint: crypto.webrtc_sdp.Fingerprint,
+    fingerprint: rivulet_sdp.Fingerprint,
     certificate: []const u8,
     private_key: [32]u8,
     suites: []const u16,
@@ -1125,12 +1128,12 @@ const TestFactory = struct {
                     .role = .server,
                     .local_random = testSequence(
                         0x10 +% seed_offset,
-                        crypto.webrtc_dtls_handshake.random_length,
+                        rivulet_dtls.handshake.random_length,
                     ),
                     .ephemeral_seed = testSequence(0x50 +% seed_offset, 32),
                     .cookie_secret = testSequence(
                         0x90 +% seed_offset,
-                        crypto.webrtc_dtls_hello.cookie_length,
+                        rivulet_dtls.hello.cookie_length,
                     ),
                     .cipher_suites = self.suites,
                     .srtp_profiles = self.profiles,
@@ -1165,7 +1168,7 @@ const OfferedServerConfig = struct {
     pipeline: *media.Pipeline,
     tracks: []const media.Track,
     bindings: []const crypto.webrtc_rtp.Binding,
-    fingerprint: crypto.webrtc_sdp.Fingerprint,
+    fingerprint: rivulet_sdp.Fingerprint,
     certificate: []const u8,
     private_key: [32]u8,
     suites: []const u16,
@@ -1215,12 +1218,12 @@ fn createOfferedServerSession(
                 .role = .server,
                 .local_random = testSequence(
                     config.local_random_start,
-                    crypto.webrtc_dtls_handshake.random_length,
+                    rivulet_dtls.handshake.random_length,
                 ),
                 .ephemeral_seed = testSequence(config.ephemeral_seed_start, 32),
                 .cookie_secret = testSequence(
                     config.cookie_secret_start,
-                    crypto.webrtc_dtls_hello.cookie_length,
+                    rivulet_dtls.hello.cookie_length,
                 ),
                 .cipher_suites = config.suites,
                 .srtp_profiles = config.profiles,
@@ -1362,13 +1365,13 @@ test "WebRTC UDP listener routes multiple peers and expires idle sessions" {
         test_certificate_hex,
     );
     const private_key = try decodeTestFixed(32, test_private_key_hex);
-    const fingerprint = crypto.webrtc_sdp.Fingerprint{
+    const fingerprint = rivulet_sdp.Fingerprint{
         .bytes = try decodeTestFixed(32, test_fingerprint_hex),
     };
     const suites = [_]u16{
-        crypto.webrtc_dtls_handshake.cipher_suite_ecdhe_ecdsa_aes_128_gcm_sha256,
+        rivulet_dtls.handshake.cipher_suite_ecdhe_ecdsa_aes_128_gcm_sha256,
     };
-    const profiles = [_]u16{crypto.webrtc_dtls_handshake.srtp_profile_aes_128_gcm};
+    const profiles = [_]u16{rivulet_dtls.handshake.srtp_profile_aes_128_gcm};
 
     var event_random = std.Random.DefaultPrng.init(7201);
     var events = @import("rivulet-observability").EventBus.init(
@@ -1517,7 +1520,7 @@ test "WebRTC UDP listener routes multiple peers and expires idle sessions" {
                 .role = .client,
                 .local_random = testSequence(
                     0x20,
-                    crypto.webrtc_dtls_handshake.random_length,
+                    rivulet_dtls.handshake.random_length,
                 ),
                 .ephemeral_seed = testSequence(0x60, 32),
                 .cipher_suites = &suites,
@@ -1558,7 +1561,7 @@ test "WebRTC UDP listener routes multiple peers and expires idle sessions" {
                 .role = .client,
                 .local_random = testSequence(
                     0x40,
-                    crypto.webrtc_dtls_handshake.random_length,
+                    rivulet_dtls.handshake.random_length,
                 ),
                 .ephemeral_seed = testSequence(0x80, 32),
                 .cipher_suites = &suites,
@@ -1639,11 +1642,11 @@ test "WebRTC UDP listener routes multiple peers and expires idle sessions" {
     );
     var reply0 = try client0_socket.receive(io, allocator, 65_535);
     defer reply0.packet.release();
-    const reply0_message = try crypto.webrtc_stun.parseExact(
+    const reply0_message = try stun.parseExact(
         reply0.packet.bytes(),
     );
     try std.testing.expectEqual(
-        crypto.webrtc_stun.MessageClass.success_response,
+        stun.MessageClass.success_response,
         reply0_message.class,
     );
     try std.testing.expectEqual(@as(usize, 1), listener.sessionCount());
@@ -1665,11 +1668,11 @@ test "WebRTC UDP listener routes multiple peers and expires idle sessions" {
     );
     var reply1 = try client1_socket.receive(io, allocator, 65_535);
     defer reply1.packet.release();
-    const reply1_message = try crypto.webrtc_stun.parseExact(
+    const reply1_message = try stun.parseExact(
         reply1.packet.bytes(),
     );
     try std.testing.expectEqual(
-        crypto.webrtc_stun.MessageClass.success_response,
+        stun.MessageClass.success_response,
         reply1_message.class,
     );
     try std.testing.expectEqual(@as(usize, 2), listener.sessionCount());
@@ -1805,11 +1808,11 @@ test "WebRTC UDP listener routes multiple peers and expires idle sessions" {
     );
     var refresh_reply = try client0_socket.receive(io, allocator, 65_535);
     defer refresh_reply.packet.release();
-    const refresh_message = try crypto.webrtc_stun.parseExact(
+    const refresh_message = try stun.parseExact(
         refresh_reply.packet.bytes(),
     );
     try std.testing.expectEqual(
-        crypto.webrtc_stun.MessageClass.success_response,
+        stun.MessageClass.success_response,
         refresh_message.class,
     );
 
@@ -1892,13 +1895,13 @@ test "WebRTC UDP listener promotes pending ICE session by ufrag" {
         test_certificate_hex,
     );
     const private_key = try decodeTestFixed(32, test_private_key_hex);
-    const fingerprint = crypto.webrtc_sdp.Fingerprint{
+    const fingerprint = rivulet_sdp.Fingerprint{
         .bytes = try decodeTestFixed(32, test_fingerprint_hex),
     };
     const suites = [_]u16{
-        crypto.webrtc_dtls_handshake.cipher_suite_ecdhe_ecdsa_aes_128_gcm_sha256,
+        rivulet_dtls.handshake.cipher_suite_ecdhe_ecdsa_aes_128_gcm_sha256,
     };
-    const profiles = [_]u16{crypto.webrtc_dtls_handshake.srtp_profile_aes_128_gcm};
+    const profiles = [_]u16{rivulet_dtls.handshake.srtp_profile_aes_128_gcm};
 
     var event_random = std.Random.DefaultPrng.init(7301);
     var events = @import("rivulet-observability").EventBus.init(
@@ -2101,7 +2104,7 @@ test "WebRTC UDP listener promotes pending ICE session by ufrag" {
                 .role = .client,
                 .local_random = testSequence(
                     0x22,
-                    crypto.webrtc_dtls_handshake.random_length,
+                    rivulet_dtls.handshake.random_length,
                 ),
                 .ephemeral_seed = testSequence(0x62, 32),
                 .cipher_suites = &suites,
@@ -2157,11 +2160,11 @@ test "WebRTC UDP listener promotes pending ICE session by ufrag" {
     );
     var binding_reply = try client_socket.receive(io, allocator, 65_535);
     defer binding_reply.packet.release();
-    const binding_message = try crypto.webrtc_stun.parseExact(
+    const binding_message = try stun.parseExact(
         binding_reply.packet.bytes(),
     );
     try std.testing.expectEqual(
-        crypto.webrtc_stun.MessageClass.success_response,
+        stun.MessageClass.success_response,
         binding_message.class,
     );
     try std.testing.expectEqual(@as(usize, 0), listener.pendingSessionCount());
@@ -2281,13 +2284,13 @@ test "WebRTC UDP listener dispatches relayed peers through an injected sender" {
         test_certificate_hex,
     );
     const private_key = try decodeTestFixed(32, test_private_key_hex);
-    const fingerprint = crypto.webrtc_sdp.Fingerprint{
+    const fingerprint = rivulet_sdp.Fingerprint{
         .bytes = try decodeTestFixed(32, test_fingerprint_hex),
     };
     const suites = [_]u16{
-        crypto.webrtc_dtls_handshake.cipher_suite_ecdhe_ecdsa_aes_128_gcm_sha256,
+        rivulet_dtls.handshake.cipher_suite_ecdhe_ecdsa_aes_128_gcm_sha256,
     };
-    const profiles = [_]u16{crypto.webrtc_dtls_handshake.srtp_profile_aes_128_gcm};
+    const profiles = [_]u16{rivulet_dtls.handshake.srtp_profile_aes_128_gcm};
 
     var event_random = std.Random.DefaultPrng.init(7401);
     var events = @import("rivulet-observability").EventBus.init(
@@ -2395,9 +2398,9 @@ test "WebRTC UDP listener dispatches relayed peers through an injected sender" {
     try std.testing.expectEqual(@as(usize, 1), listener.sessionCount());
     try std.testing.expectEqual(@as(usize, 1), relay_sender.sends);
     try std.testing.expect(relay_sender.peer.?.eql(&remote_address));
-    const reply = try crypto.webrtc_stun.parseExact(relay_sender.wire);
+    const reply = try stun.parseExact(relay_sender.wire);
     try std.testing.expectEqual(
-        crypto.webrtc_stun.MessageClass.success_response,
+        stun.MessageClass.success_response,
         reply.class,
     );
 

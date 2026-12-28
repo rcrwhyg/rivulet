@@ -1,5 +1,5 @@
 const std = @import("std");
-const stun = @import("webrtc_stun.zig");
+const stun = @import("rivulet_stun");
 
 const seed = 0x5354554E;
 

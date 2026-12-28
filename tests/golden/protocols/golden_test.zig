@@ -1,5 +1,7 @@
 const std = @import("std");
-const protocols = @import("rivulet-protocols");
+const rtmp = @import("rivulet_rtmp");
+const rtp = @import("rivulet_rtp");
+const rtsp = @import("rivulet_rtsp");
 const formats = @import("rivulet-formats");
 
 const rtmp_chunk = @embedFile("rtmp_chunk_type0.bin");
@@ -10,9 +12,9 @@ const interleaved_wire = @embedFile("rtsp_interleaved_rtp.bin");
 const interop_fixture = @embedFile("http_flv_smoke.flv");
 
 test "golden RTMP type 0 chunk matches assembled command carrier" {
-    var decoder = try protocols.rtmp.ChunkDecoder.init(std.testing.allocator, 128, 1024, 8);
+    var decoder = try rtmp.chunk.ChunkDecoder.init(std.testing.allocator, 128, 1024, 8);
     defer decoder.deinit();
-    var messages: std.ArrayListUnmanaged(protocols.rtmp.OwnedMessage) = .empty;
+    var messages: std.ArrayListUnmanaged(rtmp.chunk.OwnedMessage) = .empty;
     defer {
         for (messages.items) |*message| message.deinit(std.testing.allocator);
         messages.deinit(std.testing.allocator);
@@ -26,14 +28,14 @@ test "golden RTMP type 0 chunk matches assembled command carrier" {
 }
 
 test "golden AMF0 payload matches a connect command" {
-    var parsed = try protocols.rtmp.decodeCommand(std.testing.allocator, rtmp_amf);
+    var parsed = try rtmp.command.decode(std.testing.allocator, rtmp_amf);
     defer parsed.deinit();
-    try std.testing.expectEqual(protocols.rtmp.KnownCommand.connect, parsed.command.known().?);
+    try std.testing.expectEqual(rtmp.command.KnownCommand.connect, parsed.command.known().?);
     try std.testing.expectEqual(@as(i32, 1), parsed.command.transactionInteger().?);
 }
 
 test "golden RTP packet matches marker-less payload type 96" {
-    const packet = try protocols.rtsp.rtp.parse(rtp_wire);
+    const packet = try rtp.parse(rtp_wire);
     try std.testing.expectEqual(@as(u16, 1), packet.sequence);
     try std.testing.expectEqual(@as(u32, 2), packet.timestamp);
     try std.testing.expectEqual(@as(u32, 3), packet.ssrc);
@@ -41,7 +43,7 @@ test "golden RTP packet matches marker-less payload type 96" {
 }
 
 test "golden RTCP packet matches an empty receiver report" {
-    var compound = try protocols.rtsp.rtcp.parseCompound(std.testing.allocator, rtcp_wire);
+    var compound = try rtp.rtcp.parseCompound(std.testing.allocator, rtcp_wire);
     defer compound.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), compound.packets.len);
     const report = compound.packets[0].receiver_report;
@@ -50,7 +52,7 @@ test "golden RTCP packet matches an empty receiver report" {
 }
 
 test "golden RTSP interleaved frame matches channel zero RTP" {
-    const frame = try protocols.rtsp.interleaved.parseExact(interleaved_wire);
+    const frame = try rtsp.interleaved.parseExact(interleaved_wire);
     try std.testing.expectEqual(@as(u8, 0), frame.channel);
     try std.testing.expectEqualStrings("RTP!", frame.payload);
 }

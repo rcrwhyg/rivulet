@@ -1,10 +1,11 @@
 const rivulet_net = @import("rivulet-net");
-const rivulet_crypto_transport = @import("rivulet-crypto-transport");
+const rivulet_stun = @import("rivulet_stun");
+const rivulet_sdp = @import("rivulet_sdp");
 
 pub fn stunEndpointFromAddress(
     address: rivulet_net.Address,
     port: u16,
-) ?rivulet_crypto_transport.webrtc_stun.Endpoint {
+) ?rivulet_stun.Endpoint {
     return switch (address) {
         .ip4 => |ip4| if (ip4.bytes[0] == 0 and
             ip4.bytes[1] == 0 and
@@ -34,7 +35,7 @@ pub fn stunEndpointFromAddress(
 }
 
 pub fn addressFromStunEndpoint(
-    endpoint: rivulet_crypto_transport.webrtc_stun.Endpoint,
+    endpoint: rivulet_stun.Endpoint,
 ) rivulet_net.Address {
     return switch (endpoint.address) {
         .ipv4 => |bytes| .{ .ip4 = .{ .bytes = bytes, .port = endpoint.port } },
@@ -43,8 +44,8 @@ pub fn addressFromStunEndpoint(
 }
 
 pub fn sdpEndpointFromStun(
-    endpoint: rivulet_crypto_transport.webrtc_stun.Endpoint,
-) rivulet_crypto_transport.webrtc_sdp.Endpoint {
+    endpoint: rivulet_stun.Endpoint,
+) rivulet_sdp.Endpoint {
     return .{
         .address = sdpAddressFromStun(endpoint.address),
         .port = endpoint.port,
@@ -52,8 +53,8 @@ pub fn sdpEndpointFromStun(
 }
 
 pub fn sdpAddressFromStun(
-    address: rivulet_crypto_transport.webrtc_stun.Address,
-) rivulet_crypto_transport.webrtc_sdp.Address {
+    address: rivulet_stun.Address,
+) rivulet_sdp.Address {
     return switch (address) {
         .ipv4 => |bytes| .{ .ipv4 = bytes },
         .ipv6 => |bytes| .{ .ipv6 = bytes },

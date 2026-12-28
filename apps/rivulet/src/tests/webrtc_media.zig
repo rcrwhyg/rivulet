@@ -4,9 +4,13 @@ const rivulet_net = @import("rivulet-net");
 const rivulet_media = @import("rivulet-media");
 const rivulet_server = @import("rivulet-server");
 const rivulet_crypto_transport = @import("rivulet-crypto-transport");
+const rivulet_stun = @import("rivulet_stun");
 const rivulet_observability = @import("rivulet-observability");
 const webrtc = @import("../services/webrtc.zig");
 const test_support = @import("webrtc_support.zig");
+const rivulet_sdp = @import("rivulet_sdp");
+const rivulet_dtls = @import("rivulet_dtls");
+const rivulet_rtp = @import("rivulet_rtp");
 
 const WebRtcRuntime = webrtc.WebRtcRuntime;
 const webrtc_gop_cache_frames = webrtc.webrtc_gop_cache_frames;
@@ -79,7 +83,7 @@ test "configured WebRTC runtime loops WHIP H264 media to WHEP subscriber" {
     try std.testing.expectEqual(webrtc_gop_cache_bytes, cache_stats.maximum_gop_bytes);
     const listener_port = runtime.candidates[0].endpoint.port;
     const listener_address: rivulet_net.Address = .{ .ip4 = .loopback(listener_port) };
-    const listener_endpoint: rivulet_crypto_transport.webrtc_stun.Endpoint = .{
+    const listener_endpoint: rivulet_stun.Endpoint = .{
         .address = .{ .ipv4 = .{ 127, 0, 0, 1 } },
         .port = listener_port,
     };
@@ -93,7 +97,7 @@ test "configured WebRTC runtime loops WHIP H264 media to WHEP subscriber" {
         32,
         webrtc_runtime_test_private_key_hex,
     );
-    var fingerprint: rivulet_crypto_transport.webrtc_sdp.Fingerprint = .{
+    var fingerprint: rivulet_sdp.Fingerprint = .{
         .bytes = undefined,
     };
     std.crypto.hash.sha2.Sha256.hash(
@@ -104,10 +108,10 @@ test "configured WebRTC runtime loops WHIP H264 media to WHEP subscriber" {
     try std.testing.expect(fingerprint.eql(runtime.fingerprint));
 
     const suites = [_]u16{
-        rivulet_crypto_transport.webrtc_dtls_handshake.cipher_suite_ecdhe_ecdsa_aes_128_gcm_sha256,
+        rivulet_dtls.handshake.cipher_suite_ecdhe_ecdsa_aes_128_gcm_sha256,
     };
     const profiles = [_]u16{
-        rivulet_crypto_transport.webrtc_dtls_handshake.srtp_profile_aes_128_gcm,
+        rivulet_dtls.handshake.srtp_profile_aes_128_gcm,
     };
     const tracks = [_]rivulet_media.Track{
         rivulet_media.Track.init(1, .video, .h264, .rtp_h264, 90_000),
@@ -162,12 +166,12 @@ test "configured WebRTC runtime loops WHIP H264 media to WHEP subscriber" {
     try std.testing.expect(std.mem.indexOf(u8, sub_resource.answer, "a=sendonly\r\n") != null);
     try std.testing.expectEqual(@as(usize, 2), runtime.listener.pendingSessionCount());
 
-    var pub_answer = try rivulet_crypto_transport.webrtc_sdp.parseOffer(
+    var pub_answer = try rivulet_sdp.webrtc.parseOffer(
         pub_resource.answer,
         allocator,
     );
     defer pub_answer.deinit(allocator);
-    var sub_answer = try rivulet_crypto_transport.webrtc_sdp.parseOffer(
+    var sub_answer = try rivulet_sdp.webrtc.parseOffer(
         sub_resource.answer,
         allocator,
     );
@@ -241,12 +245,12 @@ test "configured WebRTC runtime loops WHIP H264 media to WHEP subscriber" {
                 .role = .client,
                 .local_random = webrtcRuntimeTestSequence(
                     0x20,
-                    rivulet_crypto_transport.webrtc_dtls_handshake.random_length,
+                    rivulet_dtls.handshake.random_length,
                 ),
                 .ephemeral_seed = webrtcRuntimeTestSequence(0x60, 32),
                 .cookie_secret = webrtcRuntimeTestSequence(
                     0x90,
-                    rivulet_crypto_transport.webrtc_dtls_hello.cookie_length,
+                    rivulet_dtls.hello.cookie_length,
                 ),
                 .cipher_suites = &suites,
                 .srtp_profiles = &profiles,
@@ -289,12 +293,12 @@ test "configured WebRTC runtime loops WHIP H264 media to WHEP subscriber" {
                 .role = .client,
                 .local_random = webrtcRuntimeTestSequence(
                     0x30,
-                    rivulet_crypto_transport.webrtc_dtls_handshake.random_length,
+                    rivulet_dtls.handshake.random_length,
                 ),
                 .ephemeral_seed = webrtcRuntimeTestSequence(0x70, 32),
                 .cookie_secret = webrtcRuntimeTestSequence(
                     0xa0,
-                    rivulet_crypto_transport.webrtc_dtls_hello.cookie_length,
+                    rivulet_dtls.hello.cookie_length,
                 ),
                 .cipher_suites = &suites,
                 .srtp_profiles = &profiles,
@@ -602,7 +606,7 @@ test "configured WebRTC runtime loops WHIP H264 media to WHEP subscriber" {
     try std.testing.expect(publisher_pli == .media);
     try std.testing.expect(publisher_pli.media.feedback == .pli);
     try std.testing.expectEqual(
-        @as(?rivulet_crypto_transport.webrtc_keyframe.Kind, .pli),
+        @as(?rivulet_rtp.keyframe.Kind, .pli),
         pub_client.mediaSession().takeRemoteKeyframeRequest(),
     );
 
@@ -635,7 +639,7 @@ test "configured WebRTC runtime loops WHIP H264 media to WHEP subscriber" {
     try std.testing.expect(publisher_fir == .media);
     try std.testing.expect(publisher_fir.media.feedback == .fir);
     try std.testing.expectEqual(
-        @as(?rivulet_crypto_transport.webrtc_keyframe.Kind, .fir),
+        @as(?rivulet_rtp.keyframe.Kind, .fir),
         pub_client.mediaSession().takeRemoteKeyframeRequest(),
     );
 }

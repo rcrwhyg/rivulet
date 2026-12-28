@@ -13,7 +13,7 @@ It depends only on the Zig standard library.
 
 The package owns no sockets, event loop, timers or media pipeline. The RTMP
 audio/video media demux bridge stays in Rivulet's `rivulet-protocols`
-compatibility layer because it converts RTMP messages into Rivulet media
+product adapter module because it converts RTMP messages into Rivulet media
 packets and codec metadata.
 
 ## API

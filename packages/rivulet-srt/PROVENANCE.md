@@ -18,4 +18,4 @@ The implementation was authored for Rivulet and does not copy third-party
 source code. Runtime code uses only the Zig standard library. Extraction
 preserves SRT framing, handshake, flow, TSBPD, congestion, RTT and
 ACK-frequency behavior while moving Rivulet-specific media stream-id mapping
-to the crypto-transport compatibility facade.
+to the crypto-transport product adapter layer.

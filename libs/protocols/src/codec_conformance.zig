@@ -119,26 +119,6 @@ pub const AvcAccessUnit = struct {
     nalu: []const u8,
 };
 
-/// Detects an H.264 IDR NAL unit in an Annex B access unit. This is structural
-/// wire classification only; NAL payloads are never decoded.
-pub fn h264AnnexbKeyframe(input: []const u8) bool {
-    var index: usize = 0;
-    while (index < input.len) {
-        const long_start_code = std.mem.startsWith(u8, input[index..], &.{ 0x00, 0x00, 0x00, 0x01 });
-        const short_start_code = std.mem.startsWith(u8, input[index..], &.{ 0x00, 0x00, 0x01 });
-        const header_length: usize = if (long_start_code) 4 else if (short_start_code) 3 else 0;
-        if (header_length == 0) {
-            index += 1;
-            continue;
-        }
-        const nalu_index = index + header_length;
-        if (nalu_index >= input.len) return false;
-        if ((input[nalu_index] & 0x1f) == 5) return true;
-        index = nalu_index;
-    }
-    return false;
-}
-
 /// Validates an AAC AudioSpecificConfig. This checks structural fields only and
 /// never decodes audio samples.
 pub fn parseAacAudioSpecificConfig(input: []const u8) CodecConformanceError!AudioSpecificConfig {
@@ -258,19 +238,6 @@ test "AVCC access unit validates NAL boundary and length prefix" {
 
     input[3] = 0;
     try std.testing.expectError(error.ProtocolViolation, parseAvcAccessUnit(&input, 4));
-}
-
-test "Annex B H264 IDR keyframes are classified without decoding payloads" {
-    const aud_idr = &[_]u8{
-        0x00, 0x00, 0x00, 0x01, 0x09, 0x10,
-        0x00, 0x00, 0x01, 0x67, 0x42, 0x00,
-        0x00, 0x01, 0x68, 0xce, 0x00, 0x00,
-        0x01, 0x65, 0x88, 0x84,
-    };
-    try std.testing.expect(h264AnnexbKeyframe(aud_idr));
-    try std.testing.expect(!h264AnnexbKeyframe(&.{ 0x00, 0x00, 0x01, 0x41, 0x9a }));
-    try std.testing.expect(!h264AnnexbKeyframe(&.{ 0x00, 0x00, 0x01 }));
-    try std.testing.expect(!h264AnnexbKeyframe(&.{ 0x00, 0x00 }));
 }
 
 test "AAC AudioSpecificConfig conforms to AAC-LC 44100 Hz stereo" {

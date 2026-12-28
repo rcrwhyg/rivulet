@@ -1,6 +1,6 @@
 const std = @import("std");
 const core = @import("rivulet-core");
-const sdp_mod = @import("webrtc_sdp.zig");
+const sdp_mod = @import("rivulet_sdp");
 
 /// Sans-I/O WHIP/WHEP resource lifecycle. An HTTP adapter maps POST/DELETE
 /// requests to `handleOffer` and `close`; this core owns no HTTP or sockets.
@@ -124,7 +124,7 @@ pub const WebRtcSignalingSession = struct {
 
     pub fn handleOffer(self: *WebRtcSignalingSession, offer_sdp: []const u8) SignalingError!AnsweredResource {
         if (self.state != .created) return error.UnexpectedState;
-        var remote = try sdp_mod.parseOfferWithOptions(
+        var remote = try sdp_mod.webrtc.parseOfferWithOptions(
             offer_sdp,
             self.allocator,
             .{
@@ -150,7 +150,7 @@ pub const WebRtcSignalingSession = struct {
             numeric_high, numeric_low,
         }) catch return error.InvalidArgument;
 
-        const answer = try sdp_mod.buildAnswer(self.allocator, &remote, .{
+        const answer = try sdp_mod.webrtc.buildAnswer(self.allocator, &remote, .{
             .local_ice_ufrag = self.config.local_ice_ufrag,
             .local_ice_password = self.config.local_ice_password,
             .local_fingerprint = self.config.local_fingerprint,
@@ -185,7 +185,7 @@ pub const WebRtcSignalingSession = struct {
         {
             return error.UnexpectedState;
         }
-        try sdp_mod.validateTrickleIceFragment(
+        try sdp_mod.webrtc.validateTrickleIceFragment(
             fragment,
             self.remote_ice_ufrag,
             self.remote_ice_password,

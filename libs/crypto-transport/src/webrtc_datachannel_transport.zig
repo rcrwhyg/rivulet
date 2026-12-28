@@ -10,7 +10,7 @@ const cipher = dtls_pkg.cipher;
 const dtls_protocol = dtls_pkg.handshake;
 const dtls_hello = dtls_pkg.hello;
 const dtls_record = dtls_pkg.record;
-const sdp = @import("webrtc_sdp.zig");
+const sdp = @import("rivulet_sdp");
 
 comptime {
     std.debug.assert(sctp.max_packet_bytes <= cipher.max_aes_gcm_plaintext_length);

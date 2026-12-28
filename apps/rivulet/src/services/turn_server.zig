@@ -2,11 +2,10 @@ const std = @import("std");
 const rivulet_config = @import("rivulet-config");
 const rivulet_net = @import("rivulet-net");
 const rivulet_server = @import("rivulet-server");
-const rivulet_crypto_transport = @import("rivulet-crypto-transport");
 const rivulet_observability = @import("rivulet-observability");
 
-const webrtc_stun = rivulet_crypto_transport.webrtc_stun;
-const webrtc_turn_server = rivulet_crypto_transport.webrtc_turn_server;
+const webrtc_stun = @import("rivulet_stun");
+const webrtc_turn_server = @import("rivulet_turn").server;
 
 pub const TurnServerRuntime = struct {
     allocator: std.mem.Allocator,

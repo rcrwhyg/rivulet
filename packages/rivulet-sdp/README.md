@@ -21,6 +21,10 @@ does not own sockets, timers, ICE state, DTLS state, media pipelines, control
 APIs or configuration. `Address` and `Endpoint` are plain data structures and do
 not depend on the STUN wire package.
 
+Shared SDP types and `parseRtpMap` are exposed at the package root. WebRTC
+offer/answer operations live in `rivulet_sdp.webrtc`; RTSP session description
+operations live in `rivulet_sdp.rtsp`.
+
 ## Ownership
 
 - Parsed WebRTC offers borrow strings from the input SDP. `ParsedSdp` owns the
@@ -34,10 +38,10 @@ not depend on the STUN wire package.
 ```zig
 const sdp = @import("rivulet_sdp");
 
-var remote = try sdp.parseOffer(offer_bytes, allocator);
+var remote = try sdp.webrtc.parseOffer(offer_bytes, allocator);
 defer remote.deinit(allocator);
 
-const answer = try sdp.buildAnswer(allocator, &remote, .{
+const answer = try sdp.webrtc.buildAnswer(allocator, &remote, .{
     .local_ice_ufrag = "local-ufrag",
     .local_ice_password = "local-ice-password",
     .local_fingerprint = fingerprint,
