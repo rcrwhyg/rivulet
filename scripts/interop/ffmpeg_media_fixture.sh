@@ -2,8 +2,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-OUTPUT="${1:-$ROOT/zig-out/interop/phase4}"
-DURATION="${RIVULET_PHASE4_DURATION:-1}"
+OUTPUT="${1:-$ROOT/zig-out/interop/media}"
+DURATION="${RIVULET_MEDIA_FIXTURE_DURATION:-1}"
 
 for tool in ffmpeg ffprobe; do
   if ! command -v "$tool" >/dev/null 2>&1; then
@@ -88,5 +88,5 @@ EXPECTED_STREAMS=$'0,h264,video\n1,aac,audio'
 [[ "$(probe_streams "$TS")" == "$EXPECTED_STREAMS" ]] || { echo "TS stream check failed" >&2; exit 1; }
 [[ "$(probe_streams "$PLAYLIST")" == "$EXPECTED_STREAMS" ]] || { echo "HLS stream check failed" >&2; exit 1; }
 
-"$ROOT/zig-out/bin/rivulet-phase4-validate" "$MP4" "$TS" "$PLAYLIST"
-echo "phase4 external fixtures ready in $OUTPUT"
+"$ROOT/zig-out/bin/rivulet-media-validate" "$MP4" "$TS" "$PLAYLIST"
+echo "media fixtures ready in $OUTPUT"

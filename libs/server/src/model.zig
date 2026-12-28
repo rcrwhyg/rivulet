@@ -18,8 +18,8 @@ pub const SessionRole = enum(u8) {
     }
 };
 
-/// Phase 2 has only the control-plane protocol. Streaming transports enter the
-/// registry as adapters in later phases without changing this core model.
+/// The core registry currently models the control-plane protocol. Streaming
+/// transports enter the registry as adapters without changing this model.
 pub const SessionProtocol = enum(u8) {
     control,
     rtmp,

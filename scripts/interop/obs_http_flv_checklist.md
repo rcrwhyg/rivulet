@@ -1,7 +1,7 @@
 # OBS HTTP-FLV manual checklist
 
 OBS cannot use this checklist until the runner exposes a media listener. Keep this
-checklist for the upcoming Phase 3-to-runner integration:
+checklist for integrating HTTP-FLV delivery with the CLI runner:
 
 1. Build and start the runner with a control configuration.
 2. Add a media listener that wraps the HTTP-FLV delivery core.

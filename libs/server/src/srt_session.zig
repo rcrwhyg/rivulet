@@ -326,7 +326,7 @@ test "SRT handshake session admits stream-id and drives registry lifecycle" {
         .advertised_cipher = .aes_128,
         .maximum_transmission_unit = srt.srt.max_mtu,
         .maximum_flow_window = 1_024,
-        .cookie_secret = "phase5-cookie-secret",
+        .cookie_secret = "srt-cookie-secret",
     });
     defer listener_session.deinit();
     const peer_address = [4]u32{ 0xc000_0202, 0, 0, 0 };

@@ -107,7 +107,7 @@ forbidden_package_path_components = [
 ]
 
 # External dependencies require an explicit approval block containing a URL,
-# fixed hash and license. No entries are approved in batch 0.
+# fixed hash and license. No entries are currently approved.
 # Development workspace manifests may reference another approved pure-protocol
 # sibling package only through its canonical sibling path (for example,
 # ".path = \"../rivulet-stun\""). Release audits reject every path, Git and

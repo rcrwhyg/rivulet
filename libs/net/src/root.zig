@@ -1,7 +1,7 @@
 const std = @import("std");
 const core = @import("rivulet-core");
 
-pub const version = "0.1.0-phase1";
+pub const version = "0.1.0";
 pub const NetError = @import("errors.zig").NetError;
 pub const BufferPool = @import("buffer.zig").BufferPool;
 pub const Packet = @import("buffer.zig").Packet;
@@ -27,7 +27,7 @@ pub const UdpSession = @import("socket.zig").UdpSession;
 pub const UdpState = @import("socket.zig").UdpState;
 pub const udp_dont_fragment_supported = @import("socket.zig").udpDontFragmentSupported;
 
-test "net module version follows core phase policy" {
+test "net module version follows core version policy" {
     try std.testing.expectEqualStrings(core.version, version);
 }
 

@@ -2,10 +2,10 @@ const std = @import("std");
 const formats = @import("rivulet-formats");
 
 const usage =
-    \\Rivulet Phase 4 external fixture validator
+    \\Rivulet media fixture validator
     \\
     \\Usage:
-    \\  rivulet-phase4-validate <media.mp4> <media.ts> <playlist.m3u8>
+    \\  rivulet-media-validate <media.mp4> <media.ts> <playlist.m3u8>
     \\
 ;
 
@@ -81,7 +81,7 @@ pub fn main(init: std.process.Init) !void {
     if (rendered.len == 0) return error.InvalidHlsPlaylist;
 
     std.debug.print(
-        "phase4 fixture validation passed: mp4_boxes={d} ts_packets={d} pes={d} hls_segments={d}\n",
+        "media fixture validation passed: mp4_boxes={d} ts_packets={d} pes={d} hls_segments={d}\n",
         .{ boxes.boxes.len, packets.len, pes_count, playlist.segments.items.len },
     );
 }

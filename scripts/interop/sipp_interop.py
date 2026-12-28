@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Third-party SIPp interoperability checks for Rivulet Phase 6.
+"""Third-party SIPp interoperability checks for Rivulet.
 
 The script launches the native Rivulet CLI on loopback with the same temporary
 configuration as the independent Python UAC harness, then runs SIPp 3.x digest
@@ -16,7 +16,7 @@ import shutil
 import subprocess
 import tempfile
 
-from phase6_sip_interop import (
+from sip_interop import (
     DEFAULT_BINARY,
     ROOT,
     reserve_dual_port,

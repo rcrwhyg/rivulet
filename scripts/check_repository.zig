@@ -323,7 +323,6 @@ fn runStructure(io: Io, allocator: Allocator) !void {
     const required_governance_files = [_][]const u8{
         "README.md",
         "ARCHITECTURE.md",
-        "ROADMAP.md",
         "CONTRIBUTING.md",
         "SECURITY.md",
         "CODEOWNERS",
@@ -337,14 +336,9 @@ fn runStructure(io: Io, allocator: Allocator) !void {
         "docs/adr/0007-version-tag-and-release-governance.md",
         "docs/adr/0008-std-crypto-and-tls-direction.md",
         "docs/adr/0009-github-cicd-repository-rules-and-supply-chain.md",
-        "docs/adr/0010-lifecycle-registry-and-phase-closeout.md",
         "docs/adr/0011-package-boundary-consolidation.md",
         "docs/adr/0012-package-scope-and-capability-boundaries.md",
         "docs/governance/github-repository-rules.md",
-        "docs/governance/project-lifecycle.md",
-        "docs/governance/phase-5-closeout.md",
-        "docs/governance/lifecycle.json",
-        "scripts/check_lifecycle.zig",
     };
     for (required_governance_files) |path| {
         try requireNonEmptyFile(allocator, io, path);

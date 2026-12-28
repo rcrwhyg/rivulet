@@ -1,6 +1,6 @@
 const std = @import("std");
 
-/// Bounded RFC 5389/8489 STUN wire codec used by the Phase 5 ICE-lite core.
+/// Bounded RFC 5389/8489 STUN wire codec used by the ICE-lite core.
 /// This module accepts borrowed datagrams and returns allocated wire frames; it
 /// owns no sockets, timers, transactions or ICE state.
 pub const StunError = error{

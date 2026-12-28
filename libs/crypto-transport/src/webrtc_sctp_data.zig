@@ -3,7 +3,7 @@ const sctp = @import("webrtc_sctp.zig");
 
 /// Bounded, sans-I/O SCTP DATA/SACK delivery state for one established
 /// association. Socket I/O, timers, retransmission scheduling callers, DCEP
-/// and stream message reassembly remain adapter or later-milestone concerns.
+/// and stream message reassembly remain adapter or future adapter concerns.
 pub const Error = sctp.SctpError;
 
 pub const maximum_sent_capacity: usize = 1_024;

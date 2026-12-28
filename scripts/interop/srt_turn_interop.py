@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local Phase 5 interoperability checks for Rivulet.
+"""Local SRT and TURN-over-TCP interoperability checks for Rivulet.
 
 This is a development-only oracle. It uses only the Python standard library
 and the local OpenSSL command-line tool to independently exercise Rivulet's
@@ -888,7 +888,7 @@ def srt_runtime_config(
 ) -> dict:
     return {
         "schema_version": 1,
-        "server": {"id": f"rivulet-phase5-srt-{cipher}", "data_dir": "."},
+        "server": {"id": f"rivulet-srt-{cipher}", "data_dir": "."},
         "control": {
             "enabled": True,
             "listen": f"127.0.0.1:{control_port}",
@@ -899,7 +899,7 @@ def srt_runtime_config(
             "enabled": True,
             "listen": f"127.0.0.1:{srt_port}",
             "socket_id": 1397904385,
-            "cookie_secret": "phase5-srt-interop-cookie-secret",
+            "cookie_secret": "srt-interop-cookie-secret",
             "encryption_cipher": cipher,
             "encryption_passphrase": passphrase,
             "maximum_transmission_unit": 1500,
@@ -927,7 +927,7 @@ def run_srt_check(binary: pathlib.Path, cipher: str) -> dict[str, float]:
     token = secrets.token_hex(16)
     control_port = free_port(socket.SOCK_STREAM)
     srt_port = free_port(socket.SOCK_DGRAM)
-    passphrase = "" if cipher == "none" else "phase5-srt-interop-secret"
+    passphrase = "" if cipher == "none" else "srt-interop-secret"
     config = srt_runtime_config(
         control_port,
         srt_port,
@@ -935,7 +935,7 @@ def run_srt_check(binary: pathlib.Path, cipher: str) -> dict[str, float]:
         cipher,
         passphrase,
     )
-    with tempfile.TemporaryDirectory(prefix=f"rivulet-phase5-srt-{cipher}-") as temp:
+    with tempfile.TemporaryDirectory(prefix=f"rivulet-srt-{cipher}-") as temp:
         with RivuletProcess(
             binary,
             config,
@@ -981,7 +981,7 @@ def run_srt_check(binary: pathlib.Path, cipher: str) -> dict[str, float]:
                         "SRT listener did not negotiate the maximum peer "
                         "TSBPD delay"
                     )
-                payload = b"\x00\x00\x00\x01\x65phase5-srt-interop"
+                payload = b"\x00\x00\x00\x01\x65srt-interop"
                 publisher.send_data(payload, message_number=1, timestamp=0)
                 received = subscriber.receive_data(timeout=5.0)
                 if received["payload"] != payload:
@@ -1029,7 +1029,7 @@ def run_libsrt_cli_check(
     token = secrets.token_hex(16)
     control_port = free_port(socket.SOCK_STREAM)
     srt_port = free_port(socket.SOCK_DGRAM)
-    passphrase = "" if cipher == "none" else "phase5-libsrt-cli-secret"
+    passphrase = "" if cipher == "none" else "libsrt-cli-secret"
     config = srt_runtime_config(
         control_port,
         srt_port,
@@ -1037,7 +1037,7 @@ def run_libsrt_cli_check(
         cipher,
         passphrase,
     )
-    with tempfile.TemporaryDirectory(prefix="rivulet-phase5-libsrt-") as temp:
+    with tempfile.TemporaryDirectory(prefix="rivulet-libsrt-") as temp:
         with RivuletProcess(
             binary,
             config,
@@ -1173,7 +1173,7 @@ def run_ffmpeg_srt_check(
     token = secrets.token_hex(16)
     control_port = free_port(socket.SOCK_STREAM)
     srt_port = free_port(socket.SOCK_DGRAM)
-    passphrase = "phase5-ffmpeg-srt-secret"
+    passphrase = "ffmpeg-srt-secret"
     key_length = 16 if cipher == "aes_128" else 32
     config = srt_runtime_config(
         control_port,
@@ -1198,7 +1198,7 @@ def run_ffmpeg_srt_check(
         )
 
     with tempfile.TemporaryDirectory(
-        prefix=f"rivulet-phase5-ffmpeg-srt-{cipher}-",
+        prefix=f"rivulet-ffmpeg-srt-{cipher}-",
     ) as temp:
         temp_path = pathlib.Path(temp)
         player_progress = temp_path / "player.progress"
@@ -1509,12 +1509,12 @@ def run_turn_tcp_check(binary: pathlib.Path) -> dict[str, float]:
     turn_udp_port = free_port(socket.SOCK_DGRAM)
     turn_tcp_port = free_port(socket.SOCK_STREAM)
     relay_start = free_udp_range(4)
-    username = "phase5-user"
-    password = "phase5-secret"
+    username = "turn-user"
+    password = "turn-secret"
     realm = "rivulet-interop"
     config = {
         "schema_version": 1,
-        "server": {"id": "rivulet-phase5-turn-interop", "data_dir": "."},
+        "server": {"id": "rivulet-turn-interop", "data_dir": "."},
         "control": {
             "enabled": True,
             "listen": f"127.0.0.1:{control_port}",
@@ -1530,7 +1530,7 @@ def run_turn_tcp_check(binary: pathlib.Path) -> dict[str, float]:
             "tcp_listen": f"127.0.0.1:{turn_tcp_port}",
             "realm": realm,
             "nonce": "",
-            "software": "Rivulet Phase5 Interop",
+            "software": "Rivulet TURN Interop",
             "credentials": [{"username": username, "password": password}],
             "ipv4_relay_address": "127.0.0.1",
             "ipv6_relay_address": "",
@@ -1549,7 +1549,7 @@ def run_turn_tcp_check(binary: pathlib.Path) -> dict[str, float]:
             "maximum_tcp_message_size": 16384,
         },
     }
-    with tempfile.TemporaryDirectory(prefix="rivulet-phase5-turn-") as temp:
+    with tempfile.TemporaryDirectory(prefix="rivulet-turn-") as temp:
         with RivuletProcess(
             binary,
             config,

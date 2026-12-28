@@ -42,5 +42,5 @@ wire codecs mixed with stateful analysis controllers.
   tests or runtime capabilities.
 - Wire codecs and stateful controllers have a clearer dependency direction.
 - External consumers can use `rivulet_turn.wire` without a separate package.
-- Package registry, lifecycle records, architecture documentation and release
-  waves must stay synchronized with concrete consumer needs.
+- Package policy, architecture documentation and release records must stay
+  synchronized with concrete consumer needs.

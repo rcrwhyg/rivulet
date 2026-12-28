@@ -6,7 +6,7 @@ All notable changes to `rivulet-sip` are documented in this file.
 
 ### Added
 
-- Initial standalone SIP/2.0 sans-I/O package for Phase 6.
+- Initial standalone SIP/2.0 sans-I/O package.
 - Bounded datagram and stream message parsing with compact-header
   canonicalization, folded header handling, body ownership and deterministic
   request/response rendering.

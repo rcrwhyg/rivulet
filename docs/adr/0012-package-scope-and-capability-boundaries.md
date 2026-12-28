@@ -69,5 +69,5 @@ that were approved before any concrete server or decoupling need existed.
   reusable protocol boundaries.
 - Package dependency edges are simpler: RTP/RTCP and TURN client/server no
   longer require separate public packages; DTLS no longer depends on SDP.
-- Repository policy and lifecycle records reject unapproved package names and
-  vague naming components.
+- Repository policy rejects unapproved package names and vague naming
+  components.

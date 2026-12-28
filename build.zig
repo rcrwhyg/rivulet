@@ -171,7 +171,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const golden_tests = b.createModule(.{
-        .root_source_file = b.path("tests/golden/phase3/golden_test.zig"),
+        .root_source_file = b.path("tests/golden/protocols/golden_test.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
@@ -202,23 +202,23 @@ pub fn build(b: *std.Build) void {
     });
     b.installArtifact(exe);
 
-    const phase4_validator_module = b.createModule(.{
-        .root_source_file = b.path("apps/rivulet-tools/phase4_validate.zig"),
+    const media_fixture_validator_module = b.createModule(.{
+        .root_source_file = b.path("apps/rivulet-tools/media_fixture_validate.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
             .{ .name = "rivulet-formats", .module = formats },
         },
     });
-    const phase4_validator = b.addExecutable(.{
-        .name = "rivulet-phase4-validate",
-        .root_module = phase4_validator_module,
+    const media_fixture_validator = b.addExecutable(.{
+        .name = "rivulet-media-validate",
+        .root_module = media_fixture_validator_module,
     });
-    b.installArtifact(phase4_validator);
+    b.installArtifact(media_fixture_validator);
 
-    const phase6_gb28181_validator_module = b.createModule(.{
+    const gb28181_validator_module = b.createModule(.{
         .root_source_file = b.path(
-            "apps/rivulet-tools/phase6_gb28181_media_validate.zig",
+            "apps/rivulet-tools/gb28181_media_validate.zig",
         ),
         .target = target,
         .optimize = optimize,
@@ -229,11 +229,11 @@ pub fn build(b: *std.Build) void {
             .{ .name = "rivulet_rtp", .module = rtp },
         },
     });
-    const phase6_gb28181_validator = b.addExecutable(.{
-        .name = "rivulet-phase6-gb28181-validate",
-        .root_module = phase6_gb28181_validator_module,
+    const gb28181_validator = b.addExecutable(.{
+        .name = "rivulet-gb28181-validate",
+        .root_module = gb28181_validator_module,
     });
-    b.installArtifact(phase6_gb28181_validator);
+    b.installArtifact(gb28181_validator);
 
     const run_cmd = b.addRunArtifact(exe);
     run_cmd.addPassthruArgs();

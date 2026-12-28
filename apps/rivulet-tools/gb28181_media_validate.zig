@@ -8,10 +8,10 @@ const max_input_bytes = 16 * 1024 * 1024;
 const rtp_payload_bytes = 1_200;
 
 const usage =
-    \\Rivulet Phase 6 GB28181 RTP/PS validator
+    \\Rivulet GB28181 RTP/PS validator
     \\
     \\Usage:
-    \\  rivulet-phase6-gb28181-validate <media.mpg> [video_stream_id]
+    \\  rivulet-gb28181-validate <media.mpg> [video_stream_id]
     \\
     \\video_stream_id may be decimal or 0x-prefixed; default is 0xe0.
     \\
@@ -121,7 +121,7 @@ pub fn main(init: std.process.Init) !void {
         return error.InvalidMediaPath;
     }
     std.debug.print(
-        "phase6 GB28181 media validation passed: pes={d} frames={d} " ++
+        "GB28181 media validation passed: pes={d} frames={d} " ++
             "keyframes={d} bytes={d}\n",
         .{
             bridge.stats.received_pes,

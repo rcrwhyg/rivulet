@@ -35,7 +35,7 @@ pub const ParsedStreamId = struct {
     role: StreamRole,
 };
 
-/// Parses Rivulet's Phase 5 mapping:
+/// Parses Rivulet's SRT mapping:
 /// `rivulet/{tenant}/{namespace}/{stream_id}?role=publisher`.
 pub fn parseStreamId(input: []const u8) SrtError!ParsedStreamId {
     if (input.len == 0 or input.len > max_stream_id) {

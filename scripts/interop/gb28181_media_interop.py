@@ -20,7 +20,7 @@ import tempfile
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-DEFAULT_VALIDATOR = ROOT / "zig-out/bin/rivulet-phase6-gb28181-validate"
+DEFAULT_VALIDATOR = ROOT / "zig-out/bin/rivulet-gb28181-validate"
 STATS_PATTERN = re.compile(
     r"pes=(\d+) frames=(\d+) keyframes=(\d+) bytes=(\d+)"
 )

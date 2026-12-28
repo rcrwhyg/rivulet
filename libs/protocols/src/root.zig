@@ -5,7 +5,7 @@ const net = @import("rivulet-net");
 const rtmp_pkg = @import("rivulet_rtmp");
 const rtsp_pkg = @import("rivulet_rtsp");
 
-pub const version = "0.3.0-phase3";
+pub const version = "0.3.0";
 pub const fuzz = @import("fuzz.zig");
 pub const bridge = @import("bridge.zig");
 pub const conformance = @import("rtsp/conformance.zig");
@@ -125,10 +125,10 @@ comptime {
     _ = gb28181;
 }
 
-test "protocol module exposes Phase 3 sans-I/O primitives" {
-    try std.testing.expectEqualStrings("0.3.0-phase3", version);
-    try std.testing.expectEqualStrings(media.version, "0.1.0-phase1");
-    try std.testing.expectEqualStrings(net.version, "0.1.0-phase1");
+test "protocol module exposes sans-I/O primitives" {
+    try std.testing.expectEqualStrings("0.3.0", version);
+    try std.testing.expectEqualStrings(media.version, "0.1.0");
+    try std.testing.expectEqualStrings(net.version, "0.1.0");
     try std.testing.expect(rtmp.ServerHandshake != void);
     try std.testing.expect(rtmp.ChunkDecoder != void);
     try std.testing.expect(rtsp.Request != void);

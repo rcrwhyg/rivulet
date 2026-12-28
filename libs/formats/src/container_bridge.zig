@@ -5,7 +5,7 @@ const mp4 = @import("mp4.zig");
 const mpeg_ts = @import("mpeg_ts.zig");
 const hls = @import("hls.zig");
 
-/// Bridges borrowed Rivulet frames into Phase 4 container cores.
+/// Bridges borrowed Rivulet frames into container cores.
 ///
 /// CMAF emits one video/audio access unit per movie fragment; callers group
 /// fragments into playback segments and choose video random-access boundaries.

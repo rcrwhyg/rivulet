@@ -31,15 +31,11 @@ Rivulet currently provides:
   bounded SIP UDP/TCP, GB28181 signaling and ONVIF HTTP/SOAP plus
   WS-Discovery.
 
-Phase 5 verification is recorded in
-[`docs/governance/phase-5-closeout.md`](docs/governance/phase-5-closeout.md).
-Bounded automated Phase 6 subsets are recorded in
-[`docs/governance/phase-6-sip-milestone.md`](docs/governance/phase-6-sip-milestone.md),
-[`docs/governance/phase-6-gb28181-signaling.md`](docs/governance/phase-6-gb28181-signaling.md),
-[`docs/governance/phase-6-gb28181-media.md`](docs/governance/phase-6-gb28181-media.md)
-and [`docs/governance/phase-6-onvif.md`](docs/governance/phase-6-onvif.md).
-Physical GB28181 device certification and external ONVIF device/VMS
-certification remain separate blocked gates.
+Current automated verification covers protocol vectors, malformed-input
+coverage, loopback interoperability for SRT, WebRTC, TURN, SIP, GB28181 and
+ONVIF, and Linux/macOS plus Windows cross-build checks for the active shared
+packages. Physical GB28181 device certification and external ONVIF device/VMS
+interoperability are not yet verified.
 
 ## Current boundaries
 
@@ -59,8 +55,10 @@ certification remain separate blocked gates.
 
 Twelve pure-protocol packages live under `packages/rivulet-*`.
 They have independent manifests, tests, changelogs, licenses, notices and
-provenance records, and each must pass Linux/macOS tests plus Windows and
-FreeBSD cross-compilation.
+provenance records, and each must pass Linux/macOS tests plus Windows
+cross-compilation. `x86_64-freebsd` remains available as an optional manual
+portability target through
+`zig run scripts/check_packages.zig -- --target x86_64-freebsd`.
 
 | Package | Scope |
 | --- | --- |
@@ -84,15 +82,14 @@ must represent complete Rivulet Media Server capabilities with a real
 decoupling benefit; external consumers do not define the package catalog and
 no speculative names are pre-approved. See
 [`docs/adr/0012-package-scope-and-capability-boundaries.md`](docs/adr/0012-package-scope-and-capability-boundaries.md)
-and
-[`docs/governance/package-extraction-status.md`](docs/governance/package-extraction-status.md).
+and the individual package README files.
 
 ## Workspace layout
 
 ```text
 apps/rivulet/              native CLI and service composition
 apps/rivulet-tools/        development-only format/media validators
-docs/                      architecture, decisions, governance and roadmap
+docs/                      architecture, decisions and governance
 libs/core/                 IDs, version, errors and primitive model types
 libs/net/                  transport and event-scheduling abstractions
 libs/media/                frames, tracks, streams, ring buffers and pipelines
@@ -121,7 +118,6 @@ zig run scripts/check_repository.zig -- pre-commit
 zig run scripts/check_repository.zig -- typos
 zig run scripts/check_repository.zig -- structure
 zig run scripts/check_repository.zig -- deny
-zig run scripts/check_lifecycle.zig
 zig run scripts/check_packages.zig -- --fmt
 zig run scripts/check_packages.zig -- --test
 zig run scripts/check_packages.zig -- --build
@@ -131,17 +127,12 @@ zig run scripts/check_packages.zig -- --cross
 ## Documentation
 
 - [`ARCHITECTURE.md`](ARCHITECTURE.md): system boundaries and component map
-- [`ROADMAP.md`](ROADMAP.md): phased engineering roadmap and current gates
 - [`docs/playbook/00-overview.md`](docs/playbook/00-overview.md): engineering
   overview and design principles
 - [`docs/adr/0001-project-name-and-license.md`](docs/adr/0001-project-name-and-license.md):
   architecture decision records
-- [`docs/governance/project-lifecycle.md`](docs/governance/project-lifecycle.md):
-  lifecycle registry guide and deferred gates
 - [`docs/governance/github-repository-rules.md`](docs/governance/github-repository-rules.md):
   repository rules, protected release environment and supply-chain settings
-- [`docs/governance/package-consumer-readiness.md`](docs/governance/package-consumer-readiness.md):
-  Batch A shared-package readiness matrix
 - [`SECURITY.md`](SECURITY.md): security reporting and cryptographic policy
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): contribution and dependency rules
 

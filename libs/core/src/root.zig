@@ -1,6 +1,6 @@
 const std = @import("std");
 
-pub const version = "0.1.0-phase1";
+pub const version = "0.1.0";
 
 /// A StableId is a 128-bit identifier intended for long-lived public resources.
 /// It is deliberately independent of allocator addresses, process-local enum

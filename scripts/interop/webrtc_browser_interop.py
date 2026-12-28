@@ -25,7 +25,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from phase5_local_interop import RivuletProcess, fail, free_port
+from srt_turn_interop import RivuletProcess, fail, free_port
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -1029,7 +1029,7 @@ def build_rivulet_config(
 ) -> dict:
     return {
         "schema_version": 1,
-        "server": {"id": "rivulet-phase5-browser", "data_dir": "."},
+        "server": {"id": "rivulet-webrtc-browser", "data_dir": "."},
         "control": {
             "enabled": True,
             "listen": f"127.0.0.1:{control_port}",
@@ -1071,7 +1071,7 @@ def run_browser_check(
             ROOT
             / "zig-out"
             / "interop"
-            / "phase5-webrtc-browser.pcap"
+            / "webrtc-browser.pcap"
         )
     pcap_path = pcap_out
     rivulet_log_path = pcap_path.with_suffix(".rivulet.log")

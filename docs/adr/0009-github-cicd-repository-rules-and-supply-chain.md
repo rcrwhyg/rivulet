@@ -37,10 +37,14 @@ release incidents difficult to audit.
    - root Linux/macOS tests and builds;
    - existing Linux cross-target builds;
    - independent test/build checks for every discovered package, including
-     Linux/macOS validation and `x86_64-windows-gnu` plus `x86_64-freebsd`
-     cross-compilation.
-   The product application is not forced into Windows or FreeBSD matrices;
-   those targets apply to shared packages.
+     Linux/macOS validation and `x86_64-windows-gnu` cross-compilation.
+   The product application is not forced into Windows or other non-product
+   platform matrices; those cross-target checks apply to shared packages.
+   `x86_64-freebsd` remains an optional manual portability target and is not a
+   required CI check.
+   While shared packages live in one monorepo, CI may group related checks
+   into fewer jobs to stay within GitHub-hosted runner concurrency limits;
+   every package must still run independently.
 6. Package dependency deny policy rejects:
    - `.path`, Git and submodule dependencies in release packages;
    - dependencies not listed as approved URL plus fixed hash entries;

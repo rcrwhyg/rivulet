@@ -1,6 +1,6 @@
 const std = @import("std");
 
-/// A bounded sans-I/O SRT wire model for Phase 5. It owns no sockets, timers,
+/// A bounded sans-I/O SRT wire model. It owns no sockets, timers,
 /// retransmission queues or encryption keys.
 pub const SrtError = error{
     InvalidState,

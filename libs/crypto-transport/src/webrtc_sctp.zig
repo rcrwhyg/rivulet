@@ -4,7 +4,7 @@ const core = @import("rivulet-core");
 /// Bounded, sans-I/O SCTP packet, chunk and association-handshake primitives
 /// for WebRTC data channels. Socket I/O, timers, retransmission scheduling,
 /// DATA/SACK delivery state and DCEP signaling remain adapter or
-/// later-milestone concerns.
+/// future adapter concerns.
 pub const SctpError = core.Error || error{
     ProtocolViolation,
     Truncated,

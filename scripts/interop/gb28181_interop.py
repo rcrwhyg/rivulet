@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Loopback GB28181 signaling checks for Rivulet Phase 6.
+"""Loopback GB28181 signaling checks for Rivulet.
 
 This development-only harness uses the Python standard library and the native
 Rivulet CLI. It verifies 10-digit GB28181 SIP domain registration, registered
@@ -22,7 +22,7 @@ import subprocess
 import tempfile
 import time
 
-from phase6_sip_interop import (
+from sip_interop import (
     DEFAULT_BINARY,
     UdpClient,
     build_request,

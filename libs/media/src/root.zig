@@ -1,7 +1,7 @@
 const std = @import("std");
 const core = @import("rivulet-core");
 
-pub const version = "0.1.0-phase1";
+pub const version = "0.1.0";
 pub const Clock = @import("clock.zig").MediaClock;
 pub const Frame = @import("frame.zig").Frame;
 pub const FrameFlags = @import("frame.zig").FrameFlags;
@@ -38,6 +38,6 @@ comptime {
     _ = TrackKind;
 }
 
-test "media module version follows core phase policy" {
+test "media module version follows core version policy" {
     try std.testing.expectEqualStrings(core.version, version);
 }

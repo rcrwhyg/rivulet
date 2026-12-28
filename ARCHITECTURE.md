@@ -152,7 +152,7 @@ libs/protocols
   RTSP, RTP/RTCP and SDP packages; RTMP audio/video media demux
   and media-producer bridge, RTSP conformance/soak composition, golden and
   deterministic malformed-input coverage, registry/codec-conformance adapters
-  and the RTMP command registry adapter remain here; Phase 6 GB28181 RTP/PS
+  and the RTMP command registry adapter remain here; GB28181 RTP/PS
   stream demux, RTP reorder/gap reset, H.264 Annex B access-unit assembly and
   media-pipeline publication also live here as sans-I/O primitives
 
@@ -355,7 +355,7 @@ libs/server
   validated replacement import
 ```
 
-The Phase 6 SIP product boundary keeps `SipEndpoint` sans-I/O: it owns bounded
+The SIP product boundary keeps `SipEndpoint` sans-I/O: it owns bounded
 Digest nonces/replay records, registrar bindings, transaction policy and minimal
 INVITE/ACK/BYE/MESSAGE dialog state, while `SipServer` owns UDP/TCP sockets,
 TCP framing buffers, poll descriptors and timeout/routing cleanup. The CLI
@@ -377,8 +377,8 @@ sans-I/O in `libs/protocols`: bounded MPEG-1/MPEG-2 PS demux, RTP reorder and
 gap recovery, H.264 Annex B access-unit assembly across PES boundaries and
 publication into a `media.Pipeline` with optional opaque audio samples. A
 development-only validator verifies recorded MPEG-1/MPEG-2 PS fixtures without
-making an external media tool a runtime dependency. Physical-device
-certification and ONVIF remain separate lifecycle items.
+making an external media tool a runtime dependency. Physical GB28181 device
+certification and external ONVIF validation remain separate unverified areas.
 
 The ONVIF Profile S/Discovery/Stream URI subset keeps parsing and protocol
 policy in `libs/server/src/onvif_xml.zig` and `onvif.zig`: the XML parser is
@@ -391,8 +391,7 @@ the transport boundary that owns the HTTP listener, optional UDP discovery
 socket and IPv4 multicast membership; the CLI config, readiness loop and
 metrics remain product integration. TLS/HTTPS is deferred under ADR 0008,
 `GetStreamUri` returns a configured `rtsp://` URI without serving live media,
-and external ONVIF device/VMS certification remains a separate blocked
-lifecycle item.
+and external ONVIF device/VMS certification remains unverified.
 
 ## Invariants
 
@@ -410,20 +409,7 @@ lifecycle item.
 9. Shared package versions remain `0.x.y` and published tags/assets are
    immutable.
 
-## Phase order
-
-```text
-Phase 0: repository, CI, policy, scaffold
-Phase 1: net + media core
-Phase 2: Rivulet control API, config, metrics
-Phase 3: RTMP/RTSP
-Phase 4: formats and delivery
-Phase 5: SRT/WebRTC
-Phase 6: surveillance protocols
-Phase 7: production hardening
-```
-
-## Phase 1 kernel boundary
+## Network and media boundary
 
 `rivulet-net` owns transport and event scheduling concerns. Protocol code will
 receive bytes, timers and transport events; it will not call sockets directly.

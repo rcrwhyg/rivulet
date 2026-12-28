@@ -4,7 +4,7 @@ const net = @import("rivulet-net");
 const rtp_pkg = @import("rivulet_rtp");
 const srt_pkg = @import("rivulet_srt");
 
-pub const version = "0.5.0-phase5";
+pub const version = "0.5.0";
 pub const srt = @import("srt.zig");
 pub const srt_crypto = srt_pkg.crypto;
 pub const srt_handshake = srt_pkg.handshake;
@@ -111,8 +111,8 @@ comptime {
     _ = srt_transport_fuzz;
 }
 
-test "crypto transport exposes Phase 5 SRT wire core" {
-    try std.testing.expectEqualStrings("0.5.0-phase5", version);
+test "crypto transport exposes SRT wire core" {
+    try std.testing.expectEqualStrings("0.5.0", version);
     try std.testing.expect(srt.DataPacket != void);
     try std.testing.expect(srt.ParsedStreamId != void);
     try std.testing.expect(webrtc_dtls.Record != void);
@@ -134,5 +134,5 @@ test "crypto transport exposes Phase 5 SRT wire core" {
     try std.testing.expect(webrtc_rtp.WebRtcRtpTransport != void);
     try std.testing.expect(webrtc_sctp.CommonHeader != void);
     try std.testing.expect(webrtc_sctp_data.SctpDataEndpoint != void);
-    try std.testing.expectEqualStrings(net.version, "0.1.0-phase1");
+    try std.testing.expectEqualStrings(net.version, "0.1.0");
 }

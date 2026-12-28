@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Loopback SIP/2.0 interoperability oracle for Rivulet Phase 6.
+"""Loopback SIP/2.0 interoperability oracle for Rivulet.
 
 This development-only harness uses only the Python standard library. It runs
 the native Rivulet CLI against a temporary loopback configuration and verifies

@@ -41,8 +41,7 @@ pub const HandleResult = struct {
 ///
 /// It maps standard RTSP methods to explicit state transitions and emits wire
 /// responses. It does not create RTP transports, parse codec payloads, or touch
-/// Rivulet media streams; adapters will bind those capabilities in the next
-/// Phase 3 milestone.
+/// Rivulet media streams; adapters bind those capabilities externally.
 pub const SessionCore = struct {
     allocator: std.mem.Allocator,
     random: std.Random,
@@ -102,7 +101,7 @@ pub const SessionCore = struct {
                 request.cseq(),
                 501,
                 "Not Implemented",
-                "method not enabled in Phase 3 core",
+                "method not enabled in this RTSP session",
             ),
         };
         return result;

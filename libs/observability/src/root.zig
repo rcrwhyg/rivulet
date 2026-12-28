@@ -1,7 +1,7 @@
 const std = @import("std");
 const core = @import("rivulet-core");
 
-pub const version = "0.2.0-phase2";
+pub const version = "0.2.0";
 pub const EventEnvelope = @import("events.zig").EventEnvelope;
 pub const EventBus = @import("events.zig").EventBus;
 pub const EventSubject = @import("events.zig").EventSubject;
@@ -73,6 +73,6 @@ comptime {
     _ = writeSseEvent;
 }
 
-test "observability module exposes the phase version" {
-    try std.testing.expectEqualStrings("0.2.0-phase2", version);
+test "observability module exposes the module version" {
+    try std.testing.expectEqualStrings("0.2.0", version);
 }

@@ -3626,9 +3626,9 @@ test "configured SRT streams pre-provision registry records" {
     ));
 }
 
-test "rivulet CLI exposes current module phases" {
-    try std.testing.expectEqualStrings("0.1.0-phase1", rivulet_core.version);
-    try std.testing.expectEqualStrings("0.2.0-phase2", rivulet_server.version);
+test "rivulet CLI exposes current module versions" {
+    try std.testing.expectEqualStrings("0.1.0", rivulet_core.version);
+    try std.testing.expectEqualStrings("0.2.0", rivulet_server.version);
 }
 
 test "bounded poll timeout follows SRT timer deadlines" {

@@ -46,7 +46,7 @@ test "rivulet_srt accepts official libsrt 1.5.7 induction bytes" {
         .advertised_cipher = .aes_128,
         .maximum_transmission_unit = 1500,
         .maximum_flow_window = 1024,
-        .cookie_secret = "phase5-cookie-secret",
+        .cookie_secret = "srt-cookie-secret",
     });
     defer listener.deinit();
     var accepted = try listener.handle(

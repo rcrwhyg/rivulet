@@ -84,7 +84,7 @@ pub fn invalidOrderConformance(allocator: std.mem.Allocator) ConformanceError!vo
     if (result.status != 455) return error.UnexpectedStatus;
 }
 
-test "RTSP UDP and TCP wire sequences conform to the Phase 3 state machine" {
+test "RTSP UDP and TCP wire sequences conform to the RTSP state machine" {
     const allocator = std.testing.allocator;
     try udpPlaybackConformance(allocator);
     try tcpInterleavedConformance(allocator);

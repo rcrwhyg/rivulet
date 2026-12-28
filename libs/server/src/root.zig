@@ -1,7 +1,7 @@
 const std = @import("std");
 const core = @import("rivulet-core");
 
-pub const version = "0.2.0-phase2";
+pub const version = "0.2.0";
 pub const ControlError = @import("router.zig").ControlError;
 pub const ControlServer = @import("router.zig").ControlServer;
 pub const ControlTrack = @import("registry.zig").ControlTrack;
@@ -284,7 +284,7 @@ comptime {
     _ = SessionResult;
 }
 
-test "server module exposes the phase version" {
-    try std.testing.expectEqualStrings("0.2.0-phase2", version);
+test "server module exposes the module version" {
+    try std.testing.expectEqualStrings("0.2.0", version);
     try std.testing.expect(TurnUdpServer != void);
 }

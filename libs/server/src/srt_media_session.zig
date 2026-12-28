@@ -566,7 +566,7 @@ test "SRT media server session activates data path and marks registry live" {
             .advertised_cipher = .aes_128,
             .maximum_transmission_unit = crypto.srt.max_mtu,
             .maximum_flow_window = 1_024,
-            .cookie_secret = "phase5-cookie-secret",
+            .cookie_secret = "srt-cookie-secret",
         },
         .{
             .track = media.Track.init(1, .video, .h264, .annexb_elementary, 90_000),
@@ -754,7 +754,7 @@ test "SRT server session decrypts caller media and encrypts replies" {
             .advertised_cipher = .aes_256,
             .maximum_transmission_unit = crypto.srt.max_mtu,
             .maximum_flow_window = 1_024,
-            .cookie_secret = "phase5-cookie-secret",
+            .cookie_secret = "srt-cookie-secret",
             .passphrase = "server session secret",
             .random = listener_random.random(),
         },

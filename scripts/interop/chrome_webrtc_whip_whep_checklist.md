@@ -10,8 +10,8 @@ routine closeout evidence:
 
 ```bash
 zig build
-python3 -B scripts/interop/phase5_webrtc_browser.py \
-  --pcap-out zig-out/interop/phase5-webrtc-browser.pcap
+python3 -B scripts/interop/webrtc_browser_interop.py \
+  --pcap-out zig-out/interop/webrtc-browser.pcap
 ```
 
 The harness starts one temporary-profile headless Chrome process, disables
