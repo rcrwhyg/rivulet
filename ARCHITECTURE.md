@@ -28,10 +28,11 @@ apps/rivulet
 packages/rivulet-rtp
   complete std-only RTP/RTCP media transport package: canonical RFC 3550 RTP
   header/CSRC/extension/padding and RTCP compound SR/RR/SDES/BYE/APP codecs,
-  RFC 4585/5104 feedback, TWCC, RFC 5285 header extensions/maps, RFC 4588 RTX
-  helpers, and stateful RTCP scheduling, bandwidth, keyframe-request and
-  RTX-suppression controllers; consumed via a local `.path` dependency and
-  re-exported internally through compatibility facades
+  RFC 4585/5104 feedback, draft TWCC FMT=15 and RFC 8888 CCFB, RFC 8285
+  header extensions/maps, RFC 4588 RTX helpers, and stateful RTCP scheduling,
+  bandwidth, keyframe-request and RTX-suppression controllers; consumed via a
+  local `.path` dependency and re-exported internally through compatibility
+  facades
 
 packages/rivulet-rtp-h264
   RFC 6184 structural H264 RTP Single NAL Unit, STAP-A and FU-A
@@ -165,8 +166,8 @@ libs/crypto-transport
   compatibility facades; H264 RTP packetization, depacketization and reorder
   are delegated to `rivulet_rtp_h264`; SRT
   framing/handshake/flow/TSBPD/congestion/RTT/ACK frequency is re-exported
-  from `rivulet_srt`; RTP/RTCP packets, extensions, feedback, TWCC, RTX and
-  stateful controllers are re-exported from `rivulet_rtp`; WebRTC SDP
+  from `rivulet_srt`; RTP/RTCP packets, extensions, feedback, TWCC/CCFB, RTX
+  and stateful controllers are re-exported from `rivulet_rtp`; WebRTC SDP
   types/offer helpers, STUN, ICE-lite, TURN client/server, SRTP/SRTCP,
   DTLS-SRTP and DTLS 1.2 record/handshake/crypto/state cores are re-exported
   from `rivulet_sdp`, `rivulet_stun`, `rivulet_ice`, `rivulet_turn`,

@@ -8,6 +8,10 @@ Amended by ADR 0012: the 15-package freeze and `rivulet_turn.wire` submodule
 naming are superseded by the 12-package capability set and explicit
 `client`/`server`/`attributes`/`framing` submodules.
 
+Standards note: RFC 8285 obsoletes RFC 5285. The RFC 5285 reference in
+Decision item 3 is retained as historical wording; the current `rivulet-rtp`
+extension baseline is RFC 8285.
+
 ## Context
 
 All shared packages currently live in one monorepo. The initial extraction

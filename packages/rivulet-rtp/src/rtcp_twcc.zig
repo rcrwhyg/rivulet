@@ -1,3 +1,7 @@
+//! Deployment draft codec for
+//! `draft-holmer-rmcat-transport-wide-cc-extensions-01` (RTPFB FMT=15).
+//! This is not RFC 8888; use `rtcp.ccfb` for the standardized CCFB format.
+
 const std = @import("std");
 
 pub const Error = error{

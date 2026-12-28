@@ -81,5 +81,21 @@ test "rivulet_rtp RTX round trips an RTP packet" {
     defer allocator.free(rtx);
     const decoded = try rtp.rtx.decode(rtx);
     try std.testing.expectEqual(@as(u16, 41), decoded.original_sequence);
-    try std.testing.expectEqualSlices(u8, original, decoded.original_rtp);
+    try std.testing.expectEqualSlices(u8, "rtp", decoded.payload);
+    const reconstructed = try rtp.rtx.reconstruct(allocator, decoded, 96, 7);
+    defer allocator.free(reconstructed);
+    try std.testing.expectEqualSlices(u8, original, reconstructed);
+}
+
+test "rivulet_rtp exposes RFC 5761 multiplex classification" {
+    const rtcp_wire = [_]u8{ 0x80, 200 };
+    const rtp_wire = [_]u8{ 0x80, 96 };
+    try std.testing.expectEqual(
+        rtp.MultiplexedPacketKind.rtcp,
+        try rtp.classifyMultiplexedPacket(&rtcp_wire),
+    );
+    try std.testing.expectEqual(
+        rtp.MultiplexedPacketKind.rtp,
+        try rtp.classifyMultiplexedPacket(&rtp_wire),
+    );
 }

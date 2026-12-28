@@ -59,6 +59,8 @@ pub const Binding = struct {
     h264: ?h264_pkg.Reassembler = null,
     receive_stats: ?ReceiveStats = null,
     send_stats: ?SendStats = null,
+    /// RFC 4588 RTX mapping. Requires `remote_ssrc` to identify the original
+    /// stream because RTX packets carry only the original RTP payload and OSN.
     rtx: ?RtxBinding = null,
     rtx_cache: ?RtxCache = null,
     extension_map: ?extension_map.Config = null,
@@ -154,6 +156,7 @@ pub const RtcpKind = enum(u8) {
     source_description,
     bye,
     application,
+    unknown,
 };
 
 pub const RtcpSummary = struct {
@@ -194,6 +197,9 @@ pub const WebRtcRtpTransport = struct {
         var seen_track_ids: [max_tracks]u16 = undefined;
         for (bindings, 0..) |binding, index| {
             if (binding.clock_rate == 0 or binding.remote_ssrc == 0) return error.InvalidArgument;
+            if (binding.rtx != null and binding.remote_ssrc == null) {
+                return error.InvalidArgument;
+            }
             for (seen_payload_types[0..index]) |previous| {
                 if (previous == binding.payload_type) return error.OutOfCapacity;
             }
@@ -303,12 +309,11 @@ pub const WebRtcRtpTransport = struct {
     }
 
     pub fn classify(input: []const u8) DatagramKind {
-        if (input.len < 2) return .unknown;
-        const first = input[0];
-        if ((first >> 6) != 2) return .unknown;
-        const raw_type = input[1];
-        if (raw_type >= 192 and raw_type <= 223) return .rtcp;
-        return .rtp;
+        const kind = rtp.classifyMultiplexedPacket(input) catch return .unknown;
+        return switch (kind) {
+            .rtp => .rtp,
+            .rtcp => .rtcp,
+        };
     }
 
     fn findBinding(self: *WebRtcRtpTransport, packet: *const rtp.Packet) ?*Binding {
@@ -519,12 +524,28 @@ pub const WebRtcRtpTransport = struct {
                 error.OutOfMemory => return error.OutOfMemory,
                 else => return error.InvalidRtx,
             };
-            const original = try rtp.parse(decoded.original_rtp);
-            if (original.payload_type != rtx_binding.payload_type) return error.InvalidRtx;
+            const original_ssrc = rtx_binding.remote_ssrc orelse
+                return error.MissingSsrc;
+            const original_wire = rtx_mod.reconstruct(
+                self.allocator,
+                decoded,
+                rtx_binding.payload_type,
+                original_ssrc,
+            ) catch |err| switch (err) {
+                error.OutOfMemory => return error.OutOfMemory,
+                else => return error.InvalidRtx,
+            };
+            defer self.allocator.free(original_wire);
+            const original = try rtp.parse(original_wire);
+            if (original.payload_type != rtx_binding.payload_type or
+                original.ssrc != original_ssrc)
+            {
+                return error.InvalidRtx;
+            }
             return self.processRtpPacket(
                 rtx_binding,
                 &original,
-                decoded.original_rtp,
+                original_wire,
                 arrival_rtp_timestamp,
                 wallclock_ns,
             );
@@ -1028,6 +1049,11 @@ pub const WebRtcRtpTransport = struct {
             },
             .application => .{
                 .kind = .application,
+                .source_ssrc = 0,
+                .count = compound.packets.len,
+            },
+            .unknown => .{
+                .kind = .unknown,
                 .source_ssrc = 0,
                 .count = compound.packets.len,
             },
@@ -1715,6 +1741,10 @@ test "WebRTC RTP receive statistics encode a Receiver Report" {
     try std.testing.expectEqual(@as(u32, 1), report.reports[0].total_lost);
     try std.testing.expectEqual(@as(u8, 64), report.reports[0].fraction_lost);
     try std.testing.expectEqual(@as(u32, 1), report.reports[0].jitter);
+
+    const unknown_rtcp = [_]u8{ 0x80, 0xcd, 0x00, 0x00 };
+    const unknown_summary = (try transport.handleRtcp(allocator, &unknown_rtcp)).?;
+    try std.testing.expectEqual(RtcpKind.unknown, unknown_summary.kind);
 }
 
 test "WebRTC RTP receive gaps encode Generic NACK feedback" {
@@ -1861,11 +1891,88 @@ test "WebRTC H264 reorder skips padding-only RTP without stalling media" {
     );
 }
 
+test "WebRTC inbound RTX restores CSRC, extension and marker before publishing" {
+    const allocator = std.testing.allocator;
+    var producer = media.Pipeline.init(allocator, 4);
+    defer producer.deinit();
+    var counting: CountingConsumer = .{};
+    var consumer = counting.consumer();
+    try producer.subscribe(&consumer);
+    var bindings = sample_bindings;
+    bindings[0].remote_ssrc = 0x1234_5678;
+    bindings[0].codec = .h264;
+    bindings[0].rtx = .{
+        .payload_type = 97,
+        .ssrc = 0x2222_2222,
+        .initial_sequence = 50,
+    };
+    bindings[0].extension_map = .{
+        .mid_id = 1,
+        .mid = "video",
+        .transport_wide_cc_id = 3,
+    };
+    var transport = try WebRtcRtpTransport.init(
+        allocator,
+        &producer,
+        &sample_tracks,
+        &bindings,
+    );
+    defer transport.deinit();
+
+    const transport_sequence = [_]u8{ 0x00, 0x0a };
+    const extension_elements = [_]rtp_extensions.Element{
+        .{ .id = 1, .data = "video" },
+        .{ .id = 3, .data = &transport_sequence },
+    };
+    const extension = try rtp_extensions.encodeOneByte(
+        allocator,
+        &extension_elements,
+    );
+    defer allocator.free(extension);
+    const original = try rtp.encode(allocator, .{
+        .marker = true,
+        .payload_type = 96,
+        .sequence = 5,
+        .timestamp = 90_000,
+        .ssrc = 0x1234_5678,
+        .csrc = &.{0x1111_1111},
+        .payload = &.{ 0x65, 0x42 },
+        .extension_profile = rtp_extensions.one_byte_profile,
+        .extension_bytes = extension,
+        .padding_bytes = 4,
+    });
+    defer allocator.free(original);
+    const retransmission = try rtx_mod.encode(
+        allocator,
+        original,
+        50,
+        0x2222_2222,
+        97,
+    );
+    defer allocator.free(retransmission);
+
+    try std.testing.expectEqual(
+        PublishOutcome.published_keyframe,
+        try transport.publishRtp(retransmission),
+    );
+    try std.testing.expectEqual(@as(usize, 1), counting.frames);
+    try std.testing.expect(counting.last_keyframe);
+    try std.testing.expectEqualSlices(
+        u8,
+        &.{ 0, 0, 0, 1, 0x65, 0x42 },
+        counting.last[0..6],
+    );
+    const wide = transport.transportWideStats(1).?;
+    try std.testing.expectEqual(@as(?u16, 10), wide.last_sequence);
+    try std.testing.expectEqual(@as(u64, 1), wide.packets);
+}
+
 test "WebRTC RTP binding encapsulates RTX with monotonic sequence" {
     const allocator = std.testing.allocator;
     var producer = media.Pipeline.init(allocator, 4);
     defer producer.deinit();
     var bindings = sample_bindings;
+    bindings[0].remote_ssrc = 0x1111_1111;
     bindings[0].rtx = .{
         .payload_type = 97,
         .ssrc = 0x2222_2222,
@@ -1885,7 +1992,14 @@ test "WebRTC RTP binding encapsulates RTX with monotonic sequence" {
     const nack_rtx = try transport.encodeRtxForNackTrack(allocator, 1, 123);
     defer allocator.free(nack_rtx);
     const nack_decoded = try rtx_mod.decode(nack_rtx);
-    try std.testing.expectEqualSlices(u8, original, nack_decoded.original_rtp);
+    const nack_reconstructed = try rtx_mod.reconstruct(
+        allocator,
+        nack_decoded,
+        96,
+        0x1111_1111,
+    );
+    defer allocator.free(nack_reconstructed);
+    try std.testing.expectEqualSlices(u8, original, nack_reconstructed);
     const rtx = try transport.encodeRtxForTrack(allocator, 1, original);
     defer allocator.free(rtx);
     const packet = try rtp.parse(rtx);
@@ -1893,7 +2007,80 @@ test "WebRTC RTP binding encapsulates RTX with monotonic sequence" {
     try std.testing.expectEqual(@as(u7, 97), packet.payload_type);
     const decoded = try rtx_mod.decode(rtx);
     try std.testing.expectEqual(@as(u16, 123), decoded.original_sequence);
-    try std.testing.expectEqualSlices(u8, original, decoded.original_rtp);
+    const reconstructed = try rtx_mod.reconstruct(
+        allocator,
+        decoded,
+        96,
+        0x1111_1111,
+    );
+    defer allocator.free(reconstructed);
+    try std.testing.expectEqualSlices(u8, original, reconstructed);
+}
+
+test "WebRTC RTX before primary RTP requires configured SSRC association" {
+    const allocator = std.testing.allocator;
+    var producer = media.Pipeline.init(allocator, 4);
+    defer producer.deinit();
+
+    var missing_ssrc = sample_bindings;
+    missing_ssrc[0].rtx = .{
+        .payload_type = 97,
+        .ssrc = 0x2222_2222,
+        .initial_sequence = 50,
+    };
+    try std.testing.expectError(
+        error.InvalidArgument,
+        WebRtcRtpTransport.init(
+            allocator,
+            &producer,
+            &sample_tracks,
+            &missing_ssrc,
+        ),
+    );
+
+    var bindings = sample_bindings;
+    bindings[0].remote_ssrc = 0x1234_5678;
+    bindings[0].rtx = .{
+        .payload_type = 97,
+        .ssrc = 0x2222_2222,
+        .initial_sequence = 50,
+    };
+    var transport = try WebRtcRtpTransport.init(
+        allocator,
+        &producer,
+        &sample_tracks,
+        &bindings,
+    );
+    defer transport.deinit();
+
+    const original = try rtp.encode(allocator, .{
+        .payload_type = 96,
+        .sequence = 77,
+        .timestamp = 9_000,
+        .ssrc = 0x1234_5678,
+        .payload = "first-rtx",
+    });
+    defer allocator.free(original);
+    const retransmission = try rtx_mod.encode(
+        allocator,
+        original,
+        50,
+        0x2222_2222,
+        97,
+    );
+    defer allocator.free(retransmission);
+
+    try std.testing.expectEqual(
+        PublishOutcome.published,
+        try transport.publishRtp(retransmission),
+    );
+    const report_wire = try transport.encodeReceiverReport(allocator, 0xabcdef01);
+    defer allocator.free(report_wire);
+    var compound = try rtcp.parseCompound(allocator, report_wire);
+    defer compound.deinit(allocator);
+    const report = compound.packets[0].receiver_report;
+    try std.testing.expectEqual(@as(u32, 0x1234_5678), report.reports[0].source_ssrc);
+    try std.testing.expectEqual(@as(u32, 77), report.reports[0].highest_sequence);
 }
 
 test "WebRTC inbound RTP extracts MID and transport-wide sequence stats" {

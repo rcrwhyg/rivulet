@@ -87,3 +87,24 @@ test "rivulet_rtp.rtcp feedback and TWCC share the package boundary" {
     const summary = try rtcp.twcc.parse(twcc_wire);
     try std.testing.expectEqual(@as(u16, 3), summary.status_count);
 }
+
+test "rivulet_rtp.rtcp exposes RFC 8888 CCFB across the package boundary" {
+    const allocator = std.testing.allocator;
+    const metrics = [_]rtcp.ccfb.Metric{
+        rtcp.ccfb.Metric.receivedPacket(1, 100),
+        rtcp.ccfb.Metric.notReceived(),
+    };
+    const blocks = [_]rtcp.ccfb.OutboundBlock{.{
+        .media_ssrc = 0x01020304,
+        .begin_sequence = 10,
+        .metrics = &metrics,
+    }};
+    const wire = try rtcp.ccfb.encode(allocator, 5, 0x12345678, &blocks);
+    defer allocator.free(wire);
+    var parsed = try rtcp.ccfb.parse(allocator, wire);
+    defer parsed.deinit(allocator);
+    try std.testing.expectEqual(@as(u32, 0x01020304), parsed.blocks[0].media_ssrc);
+    try std.testing.expectEqual(@as(usize, 2), parsed.blocks[0].metrics.len);
+    try std.testing.expect(parsed.blocks[0].metrics[0].received);
+    try std.testing.expect(!parsed.blocks[0].metrics[1].received);
+}

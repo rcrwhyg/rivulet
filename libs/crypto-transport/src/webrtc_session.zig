@@ -1247,6 +1247,7 @@ test "WebRTC media session answers offer, accepts ICE and protects media" {
             .payload_type = 96,
             .clock_rate = 90_000,
             .codec = .h264,
+            .remote_ssrc = 0x1234_5678,
             .rtx = .{ .payload_type = 97, .ssrc = 0x8765_4321, .initial_sequence = 50 },
             .extension_map = .{
                 .mid_id = 1,

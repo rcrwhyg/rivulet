@@ -71,8 +71,11 @@ test "WebRTC TWCC survives deterministic mutation and truncation" {
 }
 
 fn exerciseRtx(allocator: std.mem.Allocator, wire: []const u8) !void {
-    _ = rtx.decode(wire) catch {};
-    _ = allocator;
+    if (rtx.decode(wire)) |decoded| {
+        if (rtx.reconstruct(allocator, decoded, 96, 789)) |original| {
+            allocator.free(original);
+        } else |_| {}
+    } else |_| {}
 }
 
 test "WebRTC RTX survives deterministic mutation and truncation" {
