@@ -95,6 +95,8 @@ pub const rtsp = struct {
     };
     pub const rtp = struct {
         pub const Error = @import("rtsp/rtp.zig").RtpError;
+        pub const analysis = @import("rtsp/rtp.zig").analysis;
+        pub const rtx_cache = @import("rtsp/rtp.zig").rtx_cache;
         pub const Span = @import("rtsp/rtp.zig").Span;
         pub const Packet = @import("rtsp/rtp.zig").Packet;
         pub const Outbound = @import("rtsp/rtp.zig").Outbound;

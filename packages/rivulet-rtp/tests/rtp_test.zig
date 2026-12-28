@@ -99,3 +99,55 @@ test "rivulet_rtp exposes RFC 5761 multiplex classification" {
         try rtp.classifyMultiplexedPacket(&rtp_wire),
     );
 }
+
+test "rivulet_rtp exposes session analysis and retransmission cache" {
+    const allocator = std.testing.allocator;
+    const wire = try rtp.encode(allocator, .{
+        .payload_type = 96,
+        .sequence = 7,
+        .timestamp = 90_000,
+        .ssrc = 0x1234_5678,
+        .payload = "analysis",
+    });
+    defer allocator.free(wire);
+    const packet = try rtp.parse(wire);
+
+    var analyzer = rtp.analysis.SessionAnalyzer.init();
+    const probation = try analyzer.observeRtp(&packet, .{
+        .monotonic_us = 1_000_000,
+        .clock_rate = 90_000,
+    });
+    try std.testing.expectEqual(rtp.analysis.RtpEventKind.probation, probation.kind);
+    try std.testing.expect(!probation.admitted);
+
+    const second_wire = try rtp.encode(allocator, .{
+        .payload_type = 96,
+        .sequence = 8,
+        .timestamp = 90_900,
+        .ssrc = 0x1234_5678,
+        .payload = "analysis",
+    });
+    defer allocator.free(second_wire);
+    const second_packet = try rtp.parse(second_wire);
+    const admitted = try analyzer.observeRtp(&second_packet, .{
+        .monotonic_us = 1_010_000,
+        .clock_rate = 90_000,
+    });
+    try std.testing.expectEqual(rtp.analysis.RtpEventKind.new_stream, admitted.kind);
+    try std.testing.expect(admitted.admitted);
+    try std.testing.expectEqual(
+        @as(usize, 1),
+        analyzer.sessionSnapshot().stream_count,
+    );
+    try std.testing.expectEqual(@as(u64, 1), analyzer.sessionSnapshot().admitted_rtp_packets);
+    try std.testing.expectEqual(@as(u64, 1), analyzer.sessionSnapshot().rejected_rtp_packets);
+
+    var cache = try rtp.rtx_cache.Cache.init(allocator, .{});
+    defer cache.deinit();
+    try cache.put(packet.ssrc, packet.sequence, wire, 100);
+    try std.testing.expectEqualSlices(
+        u8,
+        wire,
+        cache.get(packet.ssrc, packet.sequence, 200).?,
+    );
+}
