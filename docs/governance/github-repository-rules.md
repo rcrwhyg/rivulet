@@ -20,6 +20,14 @@ these settings in GitHub.
   - pure-Zig policy;
   - Linux and macOS root tests;
   - existing Linux root cross-target builds.
+- Require the grouped CI job contexts: `policy`, `root-linux`,
+  `package-test-linux`, `package-cross-windows`, `package-cross-freebsd`,
+  and `macos`.
+- While shared packages live in one monorepo, CI groups checks by platform to
+  stay within GitHub-hosted runner concurrency limits.
+  `scripts/check_packages.zig` must still execute every discovered package
+  independently in its own directory. Revisit the grouping when packages move
+  to standalone repositories.
 - Require branches to be up to date before merging.
 - Require linear history and signed commits where available.
 - Restrict bypass permissions to designated maintainers.
@@ -93,3 +101,5 @@ After changing repository settings, verify:
    cannot publish.
 5. A tag run stops at the `package-release` environment approval gate.
 6. A published release cannot have assets overwritten by a rerun.
+7. A CI run produces the six grouped job contexts above and only one
+   GitHub-hosted macOS job.

@@ -13,21 +13,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Keep the monorepo CI within GitHub-hosted runner concurrency limits by
+# grouping checks by platform. scripts/check_packages.zig still runs every
+# package independently in its own directory.
 jobs:
-  formatting:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          version: 0.17.1
-      - run: zig fmt --check apps libs tests scripts build.zig
-      - run: zig run scripts/check_packages.zig -- --fmt
-
-  governance:
+  policy:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -37,6 +27,10 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: 0.17.1
+      - name: Formatting
+        run: |
+          zig fmt --check apps libs tests scripts build.zig
+          zig run scripts/check_packages.zig -- --fmt
       - name: Pre-commit equivalent checks
         run: zig run scripts/check_repository.zig -- pre-commit
       - name: Typos
@@ -52,42 +46,12 @@ jobs:
           zig test scripts/check_repository.zig
           zig test scripts/check_packages.zig
           zig test scripts/check_lifecycle.zig
+      - name: Pure-Zig policy
+        run: ./scripts/check_pure_zig.sh
 
-  pure-zig-policy:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - run: ./scripts/check_pure_zig.sh
-
-  root-test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          version: 0.17.1
-      - run: zig build test
-      - run: zig build
-
-  linux-cross-target:
+  root-linux:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        target:
-          - x86_64-linux-gnu
-          - aarch64-linux-gnu
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -95,13 +59,18 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: 0.17.1
-      - run: zig build -Dtarget=${{ matrix.target }}
+      - name: Root tests
+        run: zig build test
+      - name: Root build
+        run: zig build
+      - name: Linux x86_64 cross-build
+        run: zig build -Dtarget=x86_64-linux-gnu
+      - name: Linux aarch64 cross-build
+        run: zig build -Dtarget=aarch64-linux-gnu
 
-  package-discovery:
+  package-test-linux:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    outputs:
-      packages: ${{ steps.discover.outputs.packages }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -109,48 +78,14 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: 0.17.1
-      - id: discover
-        run: |
-          packages="$(zig run scripts/check_packages.zig -- --list)"
-          echo "packages=${packages}" >> "$GITHUB_OUTPUT"
+      - name: Package tests
+        run: zig run scripts/check_packages.zig -- --test
+      - name: Package builds
+        run: zig run scripts/check_packages.zig -- --build
 
-  package-test:
-    needs: package-discovery
-    if: needs.package-discovery.outputs.packages != '[]'
-    strategy:
-      fail-fast: false
-      matrix:
-        package: ${{ fromJSON(needs.package-discovery.outputs.packages) }}
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: packages/${{ matrix.package }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          version: 0.17.1
-      - run: zig fmt --check .
-      - run: zig build test
-      - run: zig build
-
-  package-cross-target:
-    needs: package-discovery
-    if: needs.package-discovery.outputs.packages != '[]'
+  package-cross-windows:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        package: ${{ fromJSON(needs.package-discovery.outputs.packages) }}
-        target: [x86_64-windows-gnu, x86_64-freebsd]
-    defaults:
-      run:
-        working-directory: packages/${{ matrix.package }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -158,4 +93,39 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: 0.17.1
-      - run: zig build -Dtarget=${{ matrix.target }}
+      - name: Package Windows cross-builds
+        run: zig run scripts/check_packages.zig -- --target x86_64-windows-gnu
+
+  package-cross-freebsd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+      - name: Package FreeBSD cross-builds
+        run: zig run scripts/check_packages.zig -- --target x86_64-freebsd
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+      - name: Root tests
+        run: zig build test
+      - name: Root build
+        run: zig build
+      - name: Package formatting
+        run: zig run scripts/check_packages.zig -- --fmt
+      - name: Package tests
+        run: zig run scripts/check_packages.zig -- --test
+      - name: Package builds
+        run: zig run scripts/check_packages.zig -- --build
