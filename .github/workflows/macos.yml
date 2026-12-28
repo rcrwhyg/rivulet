@@ -1,0 +1,38 @@
+name: macOS Compatibility
+
+on:
+  schedule:
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+# Keep macOS off required PR checks because shared runner capacity is limited.
+# Add the needs-macos label to a pull request to run this check before merging.
+jobs:
+  macos:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'needs-macos'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+      - name: Root tests
+        run: zig build test
+      - name: Root build
+        run: zig build
+      - name: Package tests
+        run: zig run scripts/check_packages.zig -- --test
+      - name: Package builds
+        run: zig run scripts/check_packages.zig -- --build

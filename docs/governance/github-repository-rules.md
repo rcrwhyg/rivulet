@@ -14,23 +14,29 @@ these settings in GitHub.
   not enforced while the project has a single owner, so review requirements
   cannot block the owner. Reviews remain welcome for external contributions.
 - Require branches to be up to date before merging.
-- Require status checks from the CI workflow before merging, including:
+- Require PR status checks from the CI workflow before merging, including:
   - formatting;
   - pre-commit equivalent checks;
   - typos;
   - package structure audit;
   - license, dependency and native-source deny audit;
-  - Linux and macOS root tests;
+  - root Linux tests and builds;
   - existing Linux root cross-target builds;
   - independent package formatting, tests and builds on Linux;
   - independent package Windows cross-builds.
-- Require the grouped CI job contexts: `linux-core`,
-  `package-test-linux`, `package-cross-windows`, and `macos`.
-- While shared packages live in one monorepo, CI groups checks by platform to
-  stay within GitHub-hosted runner concurrency limits.
-  `scripts/check_packages.zig` must still execute every discovered package
-  independently in its own directory. Revisit the grouping when packages move
-  to standalone repositories.
+- Require the three grouped PR job contexts: `linux-core`,
+  `package-test-linux`, and `package-cross-windows`.
+- macOS remains a supported platform and is validated by the separate
+  `macos.yml` workflow on a daily schedule, `workflow_dispatch`, or when the
+  `needs-macos` label is applied to a pull request. Shared macOS runner
+  capacity must not block normal PR review.
+- The release workflow runs a macOS validation job for the tagged commit and
+  requires it to pass before draft creation and publication approval.
+- While shared packages live in one monorepo, PR CI groups checks to stay
+  within GitHub-hosted runner concurrency limits. `scripts/check_packages.zig`
+  must still execute every discovered package independently in its own
+  directory. Revisit the grouping when packages move to standalone
+  repositories.
 - FreeBSD is not a required product platform. `x86_64-freebsd` remains
   available as an optional manual portability target through
   `scripts/check_packages.zig -- --target x86_64-freebsd` and is not a
@@ -111,8 +117,9 @@ After changing repository settings, verify:
    cannot publish.
 5. A tag run stops at the `package-release` environment approval gate.
 6. A published release cannot have assets overwritten by a rerun.
-7. A CI run produces the four grouped job contexts above and only one
-   GitHub-hosted macOS job.
+7. A PR CI run produces the three grouped contexts above; `macos.yml`
+   produces one macOS job on schedule, manual, or label triggers, and a release
+   tag run executes `macos-verify` before draft creation.
 8. A commit signed with the registered SSH key is shown as Verified on GitHub.
 9. The repository owner can merge a green pull request and approve a
    `package-release` deployment without another maintainer.

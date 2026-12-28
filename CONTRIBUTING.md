@@ -51,8 +51,11 @@ pre-commit hook repositories.
 1. Create a focused topic branch from `main`.
 2. Sign commits with an SSH key registered on GitHub as a signing key.
 3. Run the local checks above and open a pull request against `main`.
-4. Wait for the four required CI checks: `linux-core`,
-   `package-test-linux`, `package-cross-windows`, and `macos`.
+4. Wait for the three required PR CI checks: `linux-core`,
+   `package-test-linux`, and `package-cross-windows`. macOS validation runs in
+   the separate `macos.yml` workflow on a daily schedule, `workflow_dispatch`,
+   or when the `needs-macos` label is applied; it is required by the release
+   workflow before draft creation.
 5. The repository owner reviews external contributions and retains final
    merge authority. The owner merges with squash or rebase; merge commits are
    disabled for `main`.
@@ -89,7 +92,8 @@ Never commit a private signing key. Add only the public key to GitHub.
 - Empty package directories are not created. A package is added only with its
   implementation, manifest, README, CHANGELOG, license, NOTICE and provenance
   files.
-- Required package checks cover Linux/macOS tests and Windows cross-builds.
+- Package validation covers Linux and macOS tests and Windows cross-builds.
+  macOS runs in the separate macOS workflow and is required before release.
   `x86_64-freebsd` is an optional manual portability target.
 
 ## Version and release discipline
