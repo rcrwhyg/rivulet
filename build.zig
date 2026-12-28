@@ -89,11 +89,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).module("rivulet_srtp");
 
-    const dtls_srtp = b.dependency("rivulet_dtls_srtp", .{
-        .target = target,
-        .optimize = optimize,
-    }).module("rivulet_dtls_srtp");
-
     const dtls = b.dependency("rivulet_dtls", .{
         .target = target,
         .optimize = optimize,
@@ -119,11 +114,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).module("rivulet_rtsp");
 
-    const rtsp_session = b.dependency("rivulet_rtsp_session", .{
-        .target = target,
-        .optimize = optimize,
-    }).module("rivulet_rtsp_session");
-
     const srt = b.dependency("rivulet_srt", .{
         .target = target,
         .optimize = optimize,
@@ -147,7 +137,6 @@ pub fn build(b: *std.Build) void {
             .{ .name = "rivulet_sdp", .module = sdp },
             .{ .name = "rivulet_rtmp", .module = rtmp },
             .{ .name = "rivulet_rtsp", .module = rtsp },
-            .{ .name = "rivulet_rtsp_session", .module = rtsp_session },
         },
     });
 
@@ -165,8 +154,9 @@ pub fn build(b: *std.Build) void {
             .{ .name = "rivulet_ice", .module = ice },
             .{ .name = "rivulet_turn", .module = turn },
             .{ .name = "rivulet_turn_server", .module = turn_server },
+            .{ .name = "rivulet_rtp", .module = rtp },
+            .{ .name = "rivulet_rtcp", .module = rtcp },
             .{ .name = "rivulet_srtp", .module = srtp },
-            .{ .name = "rivulet_dtls_srtp", .module = dtls_srtp },
             .{ .name = "rivulet_dtls", .module = dtls },
             .{ .name = "rivulet_rtp_analysis", .module = rtp_analysis },
             .{ .name = "rivulet_rtp_h264", .module = rtp_h264 },
@@ -283,13 +273,11 @@ pub fn build(b: *std.Build) void {
         turn,
         turn_server,
         srtp,
-        dtls_srtp,
         dtls,
         rtp_analysis,
         rtp_h264,
         rtmp,
         rtsp,
-        rtsp_session,
         srt,
         sip,
         protocols,

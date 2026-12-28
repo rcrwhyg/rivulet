@@ -11,6 +11,7 @@ This package contains original Rivulet source code extracted from:
   - `libs/crypto-transport/src/webrtc_dtls_key_schedule.zig`
   - `libs/crypto-transport/src/webrtc_dtls_cipher.zig`
   - `libs/crypto-transport/src/webrtc_dtls_exporter.zig`
+  - `libs/crypto-transport/src/webrtc_dtls_srtp.zig`
   - `libs/crypto-transport/src/webrtc_dtls_x509.zig`
   - `libs/crypto-transport/src/webrtc_dtls_handshake_state.zig`
 - license: `Apache-2.0 OR MIT`
@@ -18,9 +19,11 @@ This package contains original Rivulet source code extracted from:
 
 The implementation was authored for Rivulet and does not copy third-party
 source code. Runtime code uses the Zig standard library and the approved
-`rivulet-sdp` and `rivulet-dtls-srtp` packages. The development manifest links
+`rivulet-sdp` and `rivulet-srtp` packages. The development manifest links
 those packages through canonical workspace paths `../rivulet-sdp` and
-`../rivulet-dtls-srtp`; the release audit rejects those paths until pinned URL
-plus fixed hash entries are approved. Extraction preserves DTLS wire, keying
-and handshake behavior, removes the `rivulet-core` error-set dependency, and
-keeps the existing protocol tests under the package test target.
+`../rivulet-srtp`; the release audit rejects those paths until pinned URL plus
+fixed hash entries are approved. ADR 0011 folded the former
+`rivulet-dtls-srtp` keying package into the `dtls_srtp` submodule. Extraction
+preserves DTLS wire, keying and handshake behavior, removes the
+`rivulet-core` error-set dependency, and keeps all protocol tests under the
+package test target.

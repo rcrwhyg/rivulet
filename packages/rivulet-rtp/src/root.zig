@@ -3,6 +3,16 @@
 
 const std = @import("std");
 
+pub const header_extensions = @import("header_extensions.zig");
+pub const extension_map = @import("extension_map.zig");
+pub const rtx = @import("rtx.zig");
+
+comptime {
+    _ = header_extensions;
+    _ = extension_map;
+    _ = rtx;
+}
+
 pub const RtpError = error{
     ProtocolViolation,
     UnsupportedVersion,

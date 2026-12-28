@@ -4,7 +4,7 @@ const message = rtsp.message;
 const sdp = @import("sdp.zig");
 const transport = rtsp.transport;
 const interleaved = rtsp.interleaved;
-const session_mod = @import("rivulet_rtsp_session");
+const session_mod = rtsp.session;
 
 pub const ConformanceError = message.RtspError || sdp.SdpError || std.mem.Allocator.Error || error{ WriteFailed, UnexpectedState, UnexpectedStatus, TestExpectedEqual };
 

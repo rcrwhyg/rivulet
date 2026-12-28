@@ -338,6 +338,7 @@ fn runStructure(io: Io, allocator: Allocator) !void {
         "docs/adr/0008-std-crypto-and-tls-direction.md",
         "docs/adr/0009-github-cicd-repository-rules-and-supply-chain.md",
         "docs/adr/0010-lifecycle-registry-and-phase-closeout.md",
+        "docs/adr/0011-package-boundary-consolidation.md",
         "docs/governance/github-repository-rules.md",
         "docs/governance/project-lifecycle.md",
         "docs/governance/phase-5-closeout.md",

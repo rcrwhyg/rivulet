@@ -57,28 +57,26 @@ certification remain separate blocked gates.
 
 ## Shared packages
 
-Seventeen approved pure-protocol packages live under `packages/rivulet-*`.
+Fifteen pure-protocol packages live under `packages/rivulet-*`.
 They have independent manifests, tests, changelogs, licenses, notices and
 provenance records, and each must pass Linux/macOS tests plus Windows and
 FreeBSD cross-compilation.
 
 | Package | Scope |
 | --- | --- |
-| `rivulet-rtp` | RFC 3550 RTP packet, CSRC, extension and padding codec |
-| `rivulet-rtcp` | RFC 3550 RTCP compound SR/RR/SDES/BYE/APP codec |
-| `rivulet-rtp-analysis` | RTCP feedback, RTP extensions, TWCC, RTX and scheduling helpers |
+| `rivulet-rtp` | RFC 3550 RTP, RFC 5285 extensions/maps and RFC 4588 RTX helpers |
+| `rivulet-rtcp` | RFC 3550 RTCP, feedback and TWCC wire codecs |
+| `rivulet-rtp-analysis` | Stateful scheduling, bandwidth, keyframe and RTX suppression controllers |
 | `rivulet-rtp-h264` | RFC 6184 H.264 RTP payload and Annex B access-unit structure |
 | `rivulet-sdp` | Structured SDP types and constrained WebRTC/RTSP codecs |
 | `rivulet-stun` | RFC 5389/8489 STUN wire codec |
 | `rivulet-ice` | Bounded server-side ICE-lite binding and nomination state |
-| `rivulet-turn` | TURN wire helpers and sans-I/O client control state |
+| `rivulet-turn` | TURN wire and client submodules |
 | `rivulet-turn-server` | TURN UDP/TCP allocation and relay policy core |
 | `rivulet-srtp` | RFC 7714 AES-GCM SRTP/SRTCP transforms |
-| `rivulet-dtls-srtp` | DTLS-SRTP profile binding and key derivation |
-| `rivulet-dtls` | DTLS 1.2 record, handshake, crypto and X.509 core |
+| `rivulet-dtls` | DTLS 1.2 core and DTLS-SRTP keying contract |
 | `rivulet-rtmp` | RTMP handshake, chunk, AMF0 and command core |
-| `rivulet-rtsp` | RTSP messages, transport negotiation and interleaved framing |
-| `rivulet-rtsp-session` | Sans-I/O RTSP session state |
+| `rivulet-rtsp` | RTSP messages, transport, interleaved framing and session state |
 | `rivulet-srt` | SRT wire, handshake, AES-CTR, flow, TSBPD and congestion core |
 | `rivulet-sip` | RFC 3261 SIP messages, Digest authentication and transactions |
 

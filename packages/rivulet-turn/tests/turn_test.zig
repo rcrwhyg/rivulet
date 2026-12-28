@@ -1551,3 +1551,9 @@ fn buildDataIndication(
     try builder.addFingerprint();
     return builder.finish();
 }
+
+test "TURN exposes explicit wire and client submodules" {
+    try std.testing.expectEqual(@as(u16, 0x000D), turn.wire.attribute_lifetime);
+    try std.testing.expect(turn.client.TurnClient != void);
+    try std.testing.expect(turn.TurnClient == turn.client.TurnClient);
+}

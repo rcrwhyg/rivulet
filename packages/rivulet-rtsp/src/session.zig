@@ -1,9 +1,8 @@
 const std = @import("std");
-const rtsp = @import("rivulet_rtsp");
 const sdp = @import("rivulet_sdp");
-const message = rtsp.message;
-const transport_mod = rtsp.transport;
-const interleaved = rtsp.interleaved;
+const message = @import("message.zig");
+const transport_mod = @import("transport.zig");
+const interleaved = @import("interleaved.zig");
 const Method = message.Method;
 const Request = message.Request;
 

@@ -4,17 +4,17 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const rtp = b.dependency("rivulet_rtp", .{
+    const rtcp = b.dependency("rivulet_rtcp", .{
         .target = target,
         .optimize = optimize,
-    }).module("rivulet_rtp");
+    }).module("rivulet_rtcp");
 
     const rtp_analysis = b.addModule("rivulet_rtp_analysis", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
-            .{ .name = "rivulet_rtp", .module = rtp },
+            .{ .name = "rivulet_rtcp", .module = rtcp },
         },
     });
 
@@ -34,7 +34,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{
             .{ .name = "rivulet_rtp_analysis", .module = rtp_analysis },
-            .{ .name = "rivulet_rtp", .module = rtp },
         },
     });
     const integration_tests = b.addTest(.{ .root_module = integration });

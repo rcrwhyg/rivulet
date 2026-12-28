@@ -1,5 +1,6 @@
 const std = @import("std");
-const dtls_srtp = @import("rivulet_dtls_srtp");
+const dtls = @import("rivulet_dtls");
+const dtls_srtp = dtls.dtls_srtp;
 const sdp = @import("rivulet_sdp");
 const srtp = @import("rivulet_srtp");
 

@@ -10,13 +10,17 @@ const dtls_mod = @import("webrtc_dtls_srtp.zig");
 const srtp_mod = @import("webrtc_srtp.zig");
 const rtp_mod = @import("webrtc_rtp.zig");
 const rtp_analysis = @import("rivulet_rtp_analysis");
-const feedback_mod = rtp_analysis.rtcp_feedback;
+const rtp_pkg = @import("rivulet_rtp");
+const rtcp_pkg = @import("rivulet_rtcp");
+const feedback_mod = rtcp_pkg.feedback;
 const schedule_mod = rtp_analysis.rtcp_schedule;
 const keyframe_mod = rtp_analysis.keyframe;
-const twcc_mod = rtp_analysis.twcc;
-const rtx_mod = rtp_analysis.rtx;
+const twcc_mod = rtcp_pkg.twcc;
+const rtx_mod = rtp_pkg.rtx;
 const rtx_suppress = rtp_analysis.rtx_suppress;
 const bandwidth_mod = rtp_analysis.bandwidth;
+const rtp_extensions = rtp_pkg.header_extensions;
+const extension_map = rtp_pkg.extension_map;
 const protocols = @import("rivulet-protocols");
 
 /// A sans-I/O WebRTC media-session facade. It composes WHIP/WHEP signaling,
@@ -1435,12 +1439,12 @@ test "WebRTC media session answers offer, accepts ICE and protects media" {
     try std.testing.expect(parsed_frame.marker);
     try std.testing.expectEqualStrings("frame", parsed_frame.payload);
     try std.testing.expectEqual(
-        @as(u16, rtp_analysis.rtp_extensions.one_byte_profile),
+        @as(u16, rtp_extensions.one_byte_profile),
         parsed_frame.extension.?.profile,
     );
     try std.testing.expectEqualStrings(
         "video",
-        (try rtp_analysis.rtp_extensions.findOneByte(
+        (try rtp_extensions.findOneByte(
             parsed_frame.extension.?.bytes,
             1,
         )).?,
@@ -1449,7 +1453,7 @@ test "WebRTC media session answers offer, accepts ICE and protects media" {
         @as(u16, 700),
         std.mem.readInt(
             u16,
-            (try rtp_analysis.rtp_extensions.findOneByte(
+            (try rtp_extensions.findOneByte(
                 parsed_frame.extension.?.bytes,
                 3,
             )).?[0..2],
@@ -1512,12 +1516,12 @@ test "WebRTC media session answers offer, accepts ICE and protects media" {
     defer allocator.free(twcc_wire);
     const plain_twcc = try peer_srtcp.unprotectRtcp(allocator, twcc_wire);
     defer allocator.free(plain_twcc);
-    const twcc = try rtp_analysis.twcc.parse(plain_twcc);
+    const twcc = try twcc_mod.parse(plain_twcc);
     try std.testing.expectEqual(@as(u16, 4), twcc.status_count);
     try std.testing.expectEqual(@as(usize, 3), twcc.received_count);
     try std.testing.expectEqual(@as(usize, 1), twcc.missing_count);
 
-    var extension_builder = try rtp_analysis.rtp_extension_map.Builder.init(
+    var extension_builder = try extension_map.Builder.init(
         session.rtp.bindings[0].extension_map.?,
     );
     const extension_bytes = try extension_builder.build(allocator, 1);
@@ -1529,7 +1533,7 @@ test "WebRTC media session answers offer, accepts ICE and protects media" {
         .timestamp = 90_600,
         .ssrc = 0x1234_5678,
         .payload = &.{ 0x67, 0x88 },
-        .extension_profile = rtp_analysis.rtp_extensions.one_byte_profile,
+        .extension_profile = rtp_extensions.one_byte_profile,
         .extension_bytes = extension_bytes,
     });
     defer allocator.free(extension_rtp);
@@ -1549,7 +1553,7 @@ test "WebRTC media session answers offer, accepts ICE and protects media" {
     defer allocator.free(timed_twcc);
     const plain_timed_twcc = try peer_srtcp.unprotectRtcp(allocator, timed_twcc);
     defer allocator.free(plain_timed_twcc);
-    const timed_parsed_twcc = try rtp_analysis.twcc.parse(plain_timed_twcc);
+    const timed_parsed_twcc = try twcc_mod.parse(plain_timed_twcc);
     try std.testing.expectEqual(@as(i32, 3), timed_parsed_twcc.reference_time);
     try std.testing.expectEqual(@as(u8, 1), timed_parsed_twcc.feedback_packet_count);
 
@@ -1558,7 +1562,7 @@ test "WebRTC media session answers offer, accepts ICE and protects media" {
         session.sessionKeys().?.srtcp_receive,
     );
     defer peer_inbound_srtcp.deinit();
-    const inbound_plain_twcc = try rtp_analysis.twcc.encode(allocator, .{
+    const inbound_plain_twcc = try twcc_mod.encode(allocator, .{
         .sender_ssrc = 0x2222_2222,
         .media_ssrc = 0x1234_5678,
         .base_sequence = 10,
@@ -1668,8 +1672,8 @@ test "WebRTC media session answers offer, accepts ICE and protects media" {
     defer allocator.free(first_rtx);
     const second_rtx = try rtx_receive.unprotectRtpDatagram(allocator, nack_outcome.nack.response.packets[1]);
     defer allocator.free(second_rtx);
-    const first_original = try rtp_analysis.rtx.decode(first_rtx);
-    const second_original = try rtp_analysis.rtx.decode(second_rtx);
+    const first_original = try rtx_mod.decode(first_rtx);
+    const second_original = try rtx_mod.decode(second_rtx);
     try std.testing.expectEqual(@as(u16, 10), first_original.original_sequence);
     try std.testing.expectEqual(@as(u16, 0), second_original.original_sequence);
 
@@ -1891,7 +1895,7 @@ test "WebRTC media session installs offered MID extension on outbound RTP" {
     const extension = parsed.extension.?;
     try std.testing.expectEqualStrings(
         "0",
-        (try rtp_analysis.rtp_extensions.findOneByte(
+        (try rtp_extensions.findOneByte(
             extension.bytes,
             7,
         )).?,

@@ -2,7 +2,7 @@ const std = @import("std");
 const rtsp = @import("rivulet_rtsp");
 const message = rtsp.message;
 const interleaved = rtsp.interleaved;
-const session_mod = @import("rivulet_rtsp_session");
+const session_mod = rtsp.session;
 
 pub const session_count = 1000;
 const frames_per_session = 100;

@@ -10,13 +10,15 @@ derived from the Rivulet Real-time Transport Control Protocol implementation.
 - Source Description chunks and SDES items;
 - BYE source list and reason text;
 - Application-defined RTCP packets;
+- RFC 4585/5104 feedback codecs (NACK, PLI, FIR and REMB);
+- TWCC feedback parsing and run-length encoding;
 - strict length, count and 32-bit alignment validation with owned result
   cleanup.
 
-The package does not own sockets, timers or SRTP/SRTCP protection. WebRTC
-feedback packet bodies such as NACK, PLI, REMB and FIR remain separate protocol
-modules. Parsed text and payload slices borrow the input datagram; the caller
-must keep that datagram alive while using them.
+The package does not own sockets, timers, SRTP/SRTCP protection or stateful
+bandwidth/scheduling controllers. Feedback and TWCC wire codecs are exposed
+through `rtcp.feedback` and `rtcp.twcc`. Parsed text and payload slices borrow
+the input datagram; the caller must keep that datagram alive while using them.
 
 ## API
 

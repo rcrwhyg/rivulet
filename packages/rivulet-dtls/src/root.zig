@@ -12,6 +12,7 @@ pub const cipher = @import("webrtc_dtls_cipher.zig");
 pub const exporter = @import("webrtc_dtls_exporter.zig");
 pub const x509 = @import("webrtc_dtls_x509.zig");
 pub const handshake_state = @import("webrtc_dtls_handshake_state.zig");
+pub const dtls_srtp = @import("dtls_srtp.zig");
 
 comptime {
     _ = record;
@@ -23,4 +24,5 @@ comptime {
     _ = exporter;
     _ = x509;
     _ = handshake_state;
+    _ = dtls_srtp;
 }

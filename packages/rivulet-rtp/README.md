@@ -8,13 +8,15 @@ the Rivulet Real-time Transport Protocol implementation.
 - RFC 3550 RTP fixed header fields;
 - CSRC list parsing and encoding;
 - RFC 3550 header extension profile, word count and extension bytes;
+- RFC 5285 one-byte and two-byte RTP header extensions and extension maps;
+- RFC 4588 RTX encapsulation and decapsulation helpers;
 - RTP padding validation and opaque payload slicing;
 - borrowed payload/extension slices with no socket, timer or event-loop state.
 
-The package does not implement RTCP, SRTP, RTP header-extension semantics,
-payload codecs or network I/O. The caller owns wire buffers and keeps the input
-datagram alive while using the borrowed payload and extension slices returned
-by `parse`.
+The package does not implement RTCP, SRTP, payload codecs or network I/O.
+Header extensions and RTX helpers are exposed through `rtp.header_extensions`,
+`rtp.extension_map` and `rtp.rtx`. The caller owns wire buffers and keeps the
+input datagram alive while using borrowed payload and extension slices.
 
 ## API
 

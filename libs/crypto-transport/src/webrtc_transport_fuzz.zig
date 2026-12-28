@@ -1,9 +1,10 @@
 const std = @import("std");
-const rtp_analysis = @import("rivulet_rtp_analysis");
-const feedback = rtp_analysis.rtcp_feedback;
-const twcc = rtp_analysis.twcc;
-const rtx = rtp_analysis.rtx;
-const extensions = rtp_analysis.rtp_extensions;
+const rtp_pkg = @import("rivulet_rtp");
+const rtcp_pkg = @import("rivulet_rtcp");
+const feedback = rtcp_pkg.feedback;
+const twcc = rtcp_pkg.twcc;
+const rtx = rtp_pkg.rtx;
+const extensions = rtp_pkg.header_extensions;
 const protocols = @import("rivulet-protocols");
 
 fn exerciseFeedback(allocator: std.mem.Allocator, wire: []const u8) !void {

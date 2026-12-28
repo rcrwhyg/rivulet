@@ -4,6 +4,14 @@
 
 const std = @import("std");
 
+pub const feedback = @import("feedback.zig");
+pub const twcc = @import("twcc.zig");
+
+comptime {
+    _ = feedback;
+    _ = twcc;
+}
+
 pub const RtcpError = error{
     ProtocolViolation,
     UnsupportedVersion,

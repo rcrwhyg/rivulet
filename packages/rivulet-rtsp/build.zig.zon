@@ -7,6 +7,9 @@
         .rivulet_rtp = .{
             .path = "../rivulet-rtp",
         },
+        .rivulet_sdp = .{
+            .path = "../rivulet-sdp",
+        },
     },
     .paths = .{
         "build.zig",

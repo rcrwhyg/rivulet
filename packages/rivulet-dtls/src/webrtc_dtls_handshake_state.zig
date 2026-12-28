@@ -6,7 +6,7 @@ const ecdhe = @import("webrtc_dtls_ecdhe.zig");
 const key_schedule = @import("webrtc_dtls_key_schedule.zig");
 const cipher = @import("webrtc_dtls_cipher.zig");
 const exporter = @import("webrtc_dtls_exporter.zig");
-const dtls_srtp = @import("rivulet_dtls_srtp");
+const dtls_srtp = @import("dtls_srtp.zig");
 const x509 = @import("webrtc_dtls_x509.zig");
 const sdp = @import("rivulet_sdp");
 

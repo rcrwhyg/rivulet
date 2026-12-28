@@ -8,5 +8,7 @@ All notable changes to `rivulet-rtsp` are documented in this file.
 
 - Initial standalone extraction of RTSP request/response codecs, transport
   negotiation and interleaved RTP-over-TCP framing/routing.
-- Canonical development dependency on the approved `rivulet-rtp` package.
+- Consolidated the former `rivulet-rtsp-session` state machine into the
+  `session` submodule under ADR 0011.
+- Canonical development dependencies on `rivulet-rtp` and `rivulet-sdp`.
 - Existing RTSP wire tests preserved with a package boundary smoke test.

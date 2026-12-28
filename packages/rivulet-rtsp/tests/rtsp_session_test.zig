@@ -1,8 +1,8 @@
 const std = @import("std");
 const rtsp = @import("rivulet_rtsp");
-const session_pkg = @import("rivulet_rtsp_session");
+const session_pkg = rtsp.session;
 
-test "rivulet_rtsp_session describes a camera session" {
+test "rivulet_rtsp session describes a camera session" {
     const allocator = std.testing.allocator;
     var prng = std.Random.DefaultPrng.init(0x52545350);
     var core = session_pkg.SessionCore.init(

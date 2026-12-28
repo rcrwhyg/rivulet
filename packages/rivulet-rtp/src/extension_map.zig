@@ -1,5 +1,5 @@
 const std = @import("std");
-const extensions = @import("webrtc_rtp_extensions.zig");
+const extensions = @import("header_extensions.zig");
 
 pub const Error = extensions.Error || error{
     InvalidConfig,

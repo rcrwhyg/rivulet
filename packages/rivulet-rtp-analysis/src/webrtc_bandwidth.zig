@@ -1,5 +1,6 @@
 const std = @import("std");
-const twcc = @import("webrtc_twcc.zig");
+const rtcp = @import("rivulet_rtcp");
+const twcc = rtcp.twcc;
 
 pub const Error = error{
     InvalidConfig,

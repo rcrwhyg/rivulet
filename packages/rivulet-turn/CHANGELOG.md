@@ -15,3 +15,5 @@ All notable changes to `rivulet-turn` are documented in this file.
   integration test target.
 - Added bounded TCP/TLS-over-TCP framing header parsing that distinguishes
   STUN messages from four-byte-aligned ChannelData frames.
+- Split the package internals into `errors`, `wire` and `client` submodules
+  while preserving top-level re-exports for compatibility.

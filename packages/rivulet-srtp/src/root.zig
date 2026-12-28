@@ -54,7 +54,7 @@ fn allZero(bytes: []const u8) bool {
 }
 
 /// Derived AES-128-GCM or AES-256-GCM session key and salt for one directional
-/// context. DTLS-SRTP callers should obtain these through `webrtc_dtls_srtp`.
+/// context. DTLS-SRTP callers obtain these through `rivulet_dtls.dtls_srtp`.
 pub const Config = struct {
     key: KeyMaterial,
     salt: [salt_length]u8,

@@ -1,5 +1,5 @@
 const std = @import("std");
-const rtp = @import("rivulet_rtp");
+const rtp = @import("root.zig");
 
 pub const Error = rtp.Error || std.mem.Allocator.Error || error{
     ProtocolViolation,

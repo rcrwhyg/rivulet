@@ -1,5 +1,6 @@
 const std = @import("std");
-const feedback = @import("webrtc_rtcp_feedback.zig");
+const rtcp = @import("rivulet_rtcp");
+const feedback = rtcp.feedback;
 
 pub const Error = error{
     InvalidConfig,

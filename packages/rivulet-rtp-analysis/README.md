@@ -1,42 +1,38 @@
 # rivulet_rtp_analysis
 
-`rivulet-rtp-analysis` is a standalone pure-Zig, sans-I/O RTP/RTCP analysis
-package. It depends only on the Zig standard library and the approved
-`rivulet-rtp` packet codec.
+`rivulet-rtp-analysis` is a standalone pure-Zig, sans-I/O stateful RTP/RTCP
+control package. It depends only on the Zig standard library and the approved
+`rivulet-rtcp` wire codec.
 
 ## Scope
 
-- RFC 4585/5104 RTCP feedback codecs for Generic NACK, PLI, FIR and REMB;
-- RFC 5285 one-byte and two-byte RTP header extensions and extension maps;
-- RFC 8888 TWCC feedback parsing, run-length encoding and bandwidth control;
 - RTCP sender/receiver report scheduling with deterministic NTP timestamps;
-- keyframe request throttling with PLI/FIR fallback;
-- bounded RTX request suppression and RFC 4588 RTX encapsulation/decapsulation;
+- bandwidth control driven by RTCP REMB and TWCC summaries;
+- keyframe request throttling with PLI/FIR fallback from RTCP feedback;
+- bounded RTX request suppression;
 - bounded sequence-aware state owners with no sockets, timers or event loop.
 
-Parsed feedback and extension data borrow caller-owned wire buffers. Stateful
-controllers own only bounded bookkeeping; callers retain network, media
-pipeline, configuration, metrics and product responsibilities.
+Wire codecs live in `rivulet-rtp` (header extensions and RTX) and
+`rivulet-rtcp` (feedback and TWCC). Stateful controllers own only bounded
+bookkeeping; callers retain network, media pipeline, configuration, metrics and
+product responsibilities.
 
 ## Dependency status
 
 `rivulet-rtp-analysis` is at development version `0.0.0-dev`. Its manifest uses
-the canonical workspace path `../rivulet-rtp`, which is accepted only by the
+the canonical workspace path `../rivulet-rtcp`, which is accepted only by the
 development dependency audit. The release audit rejects all `.path`
 dependencies; a formal release requires an approved immutable URL plus fixed
-Zig package hash for `rivulet-rtp`. No tag or release exists.
+Zig package hash for `rivulet-rtcp`. No tag or release exists.
 
 ## API
 
 ```zig
 const analysis = @import("rivulet_rtp_analysis");
 
-const feedback = try analysis.rtcp_feedback.encodePli(
-    allocator,
-    sender_ssrc,
-    media_ssrc,
-);
-defer allocator.free(feedback);
+var scheduler = try analysis.rtcp_schedule.Scheduler.init(.{});
+scheduler.start(unix_ns);
+const due = scheduler.poll(now_us);
 ```
 
 ## Version and licensing

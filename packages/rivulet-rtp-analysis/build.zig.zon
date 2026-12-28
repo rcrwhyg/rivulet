@@ -4,8 +4,8 @@
     .fingerprint = 0x62c2edab61df78cb,
     .minimum_zig_version = "0.17.1",
     .dependencies = .{
-        .rivulet_rtp = .{
-            .path = "../rivulet-rtp",
+        .rivulet_rtcp = .{
+            .path = "../rivulet-rtcp",
         },
     },
     .paths = .{

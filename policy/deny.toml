@@ -22,14 +22,12 @@ approved_packages = [
   "rivulet-turn-server",
   "rivulet-rtp-h264",
   "rivulet-rtsp",
-  "rivulet-rtsp-session",
   "rivulet-rtmp",
   "rivulet-rtmp-session",
   "rivulet-srt",
   "rivulet-srt-session",
   "rivulet-dtls",
   "rivulet-srtp",
-  "rivulet-dtls-srtp",
   "rivulet-sip",
 ]
 
@@ -49,14 +47,12 @@ pure_protocol_packages = [
   "rivulet-turn-server",
   "rivulet-rtp-h264",
   "rivulet-rtsp",
-  "rivulet-rtsp-session",
   "rivulet-rtmp",
   "rivulet-rtmp-session",
   "rivulet-srt",
   "rivulet-srt-session",
   "rivulet-dtls",
   "rivulet-srtp",
-  "rivulet-dtls-srtp",
   "rivulet-sip",
 ]
 

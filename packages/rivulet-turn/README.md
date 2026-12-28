@@ -1,8 +1,9 @@
 # rivulet_turn
 
-`rivulet-turn` is a standalone pure-Zig, sans-I/O TURN protocol core and
-client-side control state machine. It depends only on the Zig standard library
-and the approved `rivulet-stun` wire package.
+`rivulet-turn` is a standalone pure-Zig, sans-I/O TURN protocol package. It
+depends only on the Zig standard library and the approved `rivulet-stun` wire
+package. Wire codecs live in `rivulet_turn.wire` and client control state
+lives in `rivulet_turn.client`; top-level re-exports preserve existing callers.
 
 ## Scope
 
@@ -17,10 +18,10 @@ and the approved `rivulet-stun` wire package.
   data and error-response state transitions with explicit expiry tracking.
 
 The package owns no sockets, timers, retransmission adapters, CLI or server
-allocation policy. Server-side policy remains in the future
-`rivulet-turn-server` package candidate. Parsed incoming payload slices borrow
-the caller's datagram; `TurnClient` owns its bounded allocation, permission,
-channel and transaction storage and must be released with `deinit`.
+allocation policy. Server-side policy lives in `rivulet-turn-server`. Parsed
+incoming payload slices borrow the caller's datagram; `TurnClient` owns its
+bounded allocation, permission, channel and transaction storage and must be
+released with `deinit`.
 
 ## Dependency status
 
@@ -34,16 +35,16 @@ created.
 ## API
 
 ```zig
-const turn = @import("rivulet_turn");
+const client = @import("rivulet_turn").client;
 
-var client = try turn.TurnClient.init(allocator, .{
+var turn_client = try client.TurnClient.init(allocator, .{
     .server = server_endpoint,
     .username = "user",
     .password = "pass",
 });
-defer client.deinit();
+defer turn_client.deinit();
 
-const request = try client.startAllocate(
+const request = try turn_client.startAllocate(
     allocator,
     transaction_id,
     0,

@@ -1,5 +1,5 @@
 const std = @import("std");
-const dtls_srtp = @import("rivulet_dtls_srtp");
+const dtls_srtp = @import("dtls_srtp.zig");
 const handshake = @import("webrtc_dtls_handshake.zig");
 const key_schedule = @import("webrtc_dtls_key_schedule.zig");
 const sdp = @import("rivulet_sdp");

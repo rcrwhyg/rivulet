@@ -67,3 +67,22 @@ test "rivulet_rtcp exposes the exact RR wire vector" {
         wire,
     );
 }
+
+test "rivulet_rtcp feedback and TWCC share the package boundary" {
+    const allocator = std.testing.allocator;
+    const pli = try rtcp.feedback.encodePli(allocator, 1, 2);
+    defer allocator.free(pli);
+    const decoded = try rtcp.feedback.parse(pli);
+    try std.testing.expectEqual(@as(u32, 2), decoded.pli.media_ssrc);
+
+    const statuses = [_]u2{ 1, 0, 1 };
+    const twcc_wire = try rtcp.twcc.encode(allocator, .{
+        .sender_ssrc = 1,
+        .base_sequence = 10,
+        .reference_time = 0,
+        .feedback_packet_count = 3,
+    }, &statuses);
+    defer allocator.free(twcc_wire);
+    const summary = try rtcp.twcc.parse(twcc_wire);
+    try std.testing.expectEqual(@as(u16, 3), summary.status_count);
+}

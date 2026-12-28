@@ -2,8 +2,7 @@
 
 `rivulet-dtls` is a standalone pure-Zig, sans-I/O DTLS 1.2 protocol package
 for the WebRTC P-256 ECDSA/SHA-256 + AEAD profile. It depends only on the Zig
-standard library and the approved `rivulet-sdp` and `rivulet-dtls-srtp`
-packages.
+standard library and the approved `rivulet-sdp` and `rivulet-srtp` packages.
 
 ## Scope
 
@@ -17,6 +16,8 @@ packages.
 - bounded self-signed P-256 X.509 certificate validation and SDP SHA-256
   fingerprint binding;
 - RFC 5705 keying-material export and RFC 5764 DTLS-SRTP session-key binding;
+- AES-128/256-GCM DTLS-SRTP profile selection, SDP fingerprint verification
+  and RFC 7714 directional key derivation through `dtls.dtls_srtp`;
 - client/server handshake state machine with cookies, mutual authentication,
   epoch/sequence management, renegotiation and retry scheduling.
 
@@ -28,11 +29,11 @@ policy. Parsed handshake fields borrow the caller's handshake body;
 ## Dependency status
 
 `rivulet-dtls` is at development version `0.0.0-dev`. Its development manifest
-uses canonical workspace sibling paths `../rivulet-sdp` and
-`../rivulet-dtls-srtp`, accepted only by the development dependency audit. The
-release audit rejects all `.path` dependencies; before any formal release,
-both dependencies must be pinned through approved immutable URL plus fixed Zig
-package hash entries. No tag or release is currently created.
+uses canonical workspace sibling paths `../rivulet-sdp` and `../rivulet-srtp`,
+accepted only by the development dependency audit. The release audit rejects
+all `.path` dependencies; before any formal release, both dependencies must
+be pinned through approved immutable URL plus fixed Zig package hash entries.
+No tag or release is currently created.
 
 ## API
 
@@ -47,6 +48,14 @@ defer handshake.deinit();
 
 var outcome = try handshake.start();
 defer outcome.deinit(allocator);
+
+const dtls_srtp = dtls.dtls_srtp;
+const keys = try dtls_srtp.deriveSessionKeys(
+    .aes_128_gcm,
+    .client,
+    exported_bytes,
+    remote_fingerprint,
+);
 ```
 
 ## Version and licensing

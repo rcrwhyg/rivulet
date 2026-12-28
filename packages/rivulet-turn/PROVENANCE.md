@@ -13,4 +13,5 @@ source code. Runtime code uses the Zig standard library and the approved
 the canonical workspace path `../rivulet-stun`; the release audit rejects that
 path until a pinned URL plus fixed hash is approved. Extraction preserves TURN
 wire and state-machine behavior and moves tests to the package integration
-target.
+target. ADR 0011 keeps the package consolidated while exposing explicit
+`wire` and `client` submodules.
