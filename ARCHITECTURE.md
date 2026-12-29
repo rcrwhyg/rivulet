@@ -46,12 +46,15 @@ packages/rivulet-rtp-h264
   is pinned to URL plus fixed hash
 
 packages/rivulet-sdp
-  canonical constrained SDP types, WebRTC WHIP/WHEP offer/answer parser and
+  canonical constrained SDP types, generic structured RFC 8866 session/media
+  parser and renderer with strict/lenient modes, bounded diagnostics and
+  resource limits, ordered raw-line and span views, known attribute views,
+  explicit RFC 4566 compatibility, WebRTC WHIP/WHEP offer/answer parser and
   builder, and RTSP session description builder/parser; candidate endpoints use
   transport-neutral `Address`/`Endpoint` values with no STUN dependency;
   consumed directly through a local `.path` dependency; shared SDP types remain
-  at the package root while WebRTC and RTSP operations live in the `webrtc` and
-  `rtsp` submodules
+  at the package root while structured, WebRTC and RTSP operations live in the
+  `structured`, `webrtc` and `rtsp` submodules
 
 packages/rivulet-stun
   bounded RFC 5389/8489 STUN message, padded attribute, IPv4/IPv6 mapped/XOR

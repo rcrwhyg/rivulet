@@ -15,3 +15,7 @@ the duplicated SDP definitions with one canonical package, moves the candidate
 endpoint representation off the STUN wire module, and adds bounded malformed,
 mutation and truncation tests without changing the existing constrained wire
 profiles.
+
+The `structured` RFC 8866 parser, attribute views, diagnostics, limits and
+renderer are original Rivulet code derived from the IETF specifications and the
+Zig standard library only. No third-party SDP implementation is incorporated.

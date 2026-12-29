@@ -7,6 +7,7 @@ const types = @import("types.zig");
 
 pub const webrtc = @import("webrtc.zig");
 pub const rtsp = @import("rtsp.zig");
+pub const structured = @import("structured.zig");
 
 pub const SdpError = types.SdpError;
 pub const Error = types.Error;

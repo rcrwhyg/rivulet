@@ -66,7 +66,7 @@ portability target through
 | --- | --- |
 | `rivulet-rtp` | Complete RTP/RTCP transport: RFC 3550 RTP/RTCP, RFC 4585/5104 feedback, draft TWCC FMT=15, RFC 8888 CCFB, RFC 8285 extensions/maps, RFC 4588 RTX and stateful controllers |
 | `rivulet-rtp-h264` | RFC 6184 H.264 RTP payload and Annex B access-unit structure |
-| `rivulet-sdp` | Structured SDP types and constrained WebRTC/RTSP codecs |
+| `rivulet-sdp` | Structured RFC 8866 SDP parser/renderer with RFC 4566 compatibility plus constrained WebRTC/RTSP codecs |
 | `rivulet-stun` | RFC 5389/8489 STUN wire codec |
 | `rivulet-ice` | Bounded server-side ICE-lite binding and nomination state |
 | `rivulet-turn` | TURN attributes, framing, client control and server allocation policy |
