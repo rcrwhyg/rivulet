@@ -284,7 +284,9 @@ pub const OfferOptions = struct {
 pub fn parseRtpMap(value: []const u8) SdpError!RtpMap {
     const space = std.mem.indexOfScalar(u8, value, ' ') orelse
         return error.InvalidRtpMap;
-    const payload_type = std.fmt.parseInt(u8, value[0..space], 10) catch
+    const payload_text = value[0..space];
+    if (!isZeroBasedInteger(payload_text)) return error.InvalidRtpMap;
+    const payload_type = std.fmt.parseInt(u8, payload_text, 10) catch
         return error.InvalidRtpMap;
     if (payload_type > 127) return error.InvalidRtpMap;
     const mapping = value[space + 1 ..];
@@ -292,10 +294,7 @@ pub fn parseRtpMap(value: []const u8) SdpError!RtpMap {
     const slash = std.mem.indexOfScalar(u8, mapping, '/') orelse
         return error.InvalidRtpMap;
     const codec = mapping[0..slash];
-    if (codec.len == 0 or codec.len > 32) return error.InvalidRtpMap;
-    for (codec) |byte| {
-        if (!isCodecByte(byte)) return error.InvalidRtpMap;
-    }
+    if (!isToken(codec)) return error.InvalidRtpMap;
     const remainder = mapping[slash + 1 ..];
     if (remainder.len == 0) return error.InvalidRtpMap;
     const second_slash = std.mem.indexOfScalar(u8, remainder, '/');
@@ -303,24 +302,18 @@ pub fn parseRtpMap(value: []const u8) SdpError!RtpMap {
         remainder[0..index]
     else
         remainder;
+    if (!isPositiveInteger(clock_text)) return error.InvalidRtpMap;
     const clock_rate = std.fmt.parseInt(u32, clock_text, 10) catch
         return error.InvalidRtpMap;
-    if (clock_rate == 0) return error.InvalidRtpMap;
 
     var encoding_parameters: ?[]const u8 = null;
     var channels: ?u16 = null;
     if (second_slash) |index| {
         const parameters = remainder[index + 1 ..];
-        if (parameters.len == 0 or
-            std.mem.indexOfScalar(u8, parameters, '/') != null)
-        {
-            return error.InvalidRtpMap;
-        }
+        if (!isPositiveInteger(parameters)) return error.InvalidRtpMap;
         encoding_parameters = parameters;
-        channels = std.fmt.parseInt(u16, parameters, 10) catch null;
-        if (channels) |channel_count| {
-            if (channel_count == 0) return error.InvalidRtpMap;
-        }
+        channels = std.fmt.parseInt(u16, parameters, 10) catch
+            return error.InvalidRtpMap;
     }
     return .{
         .payload_type = payload_type,
@@ -335,9 +328,39 @@ pub fn attributeValue(value: []const u8, prefix: []const u8) ?[]const u8 {
     return if (std.mem.startsWith(u8, value, prefix)) value[prefix.len..] else null;
 }
 
-fn isCodecByte(byte: u8) bool {
-    return (byte >= 'a' and byte <= 'z') or
+fn isZeroBasedInteger(text: []const u8) bool {
+    if (text.len == 0) return false;
+    if (text.len == 1 and text[0] == '0') return true;
+    return isPositiveInteger(text);
+}
+
+fn isPositiveInteger(text: []const u8) bool {
+    if (text.len == 0) return false;
+    if (text[0] < '1' or text[0] > '9') return false;
+    for (text) |byte| {
+        if (byte < '0' or byte > '9') return false;
+    }
+    return true;
+}
+
+fn isToken(text: []const u8) bool {
+    if (text.len == 0) return false;
+    for (text) |byte| {
+        if (!isTokenChar(byte)) return false;
+    }
+    return true;
+}
+
+fn isTokenChar(byte: u8) bool {
+    if ((byte >= 'a' and byte <= 'z') or
         (byte >= 'A' and byte <= 'Z') or
-        (byte >= '0' and byte <= '9') or
-        byte == '-' or byte == '_' or byte == '.' or byte == '+';
+        (byte >= '0' and byte <= '9'))
+    {
+        return true;
+    }
+    return std.mem.indexOfScalar(
+        u8,
+        "!#$%&'*+-.^_`{|}~",
+        byte,
+    ) != null;
 }
